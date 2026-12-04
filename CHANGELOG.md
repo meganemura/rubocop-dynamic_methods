@@ -6,6 +6,7 @@
 - A `define_method` in a loop that sits further left than the loop is refused with the reason that it is not indented under the loop. It used to stop the cop with an error, and the offense was lost.
 - A string eval whose file or line argument is anything but a literal, such as `class_eval "def ping; end", note("audit.rb")`, is refused with that argument named. The autocorrection used to write the defs and drop the argument, so the code in it no longer ran.
 - `define_method(:a, &)` says that the body is the block given to the method around it (`&`). The reason used to name the block with empty backticks.
+- A string eval that interpolates a variable without braces, such as `class_eval "def #@name; end"`, is reported with the names it defines. It used to stop `DynamicMethods/StringEval` with an error, and the offense was lost.
 
 ## [0.1.0] - 2026-11-13
 

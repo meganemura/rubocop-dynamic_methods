@@ -85,9 +85,9 @@ module RuboCop
             node.children.map do |part|
               next part.value if part.str_type?
               next flat.call(part) if part.dstr_type?
-              return unless part.begin_type?
 
-              holes["zq#{holes.size}zq"] = part.source
+              # `#@name` interpolates a variable without braces.
+              holes["zq#{holes.size}zq"] = part.begin_type? ? part.source : "##{part.source}"
               "zq#{holes.size - 1}zq"
             end.join
           end

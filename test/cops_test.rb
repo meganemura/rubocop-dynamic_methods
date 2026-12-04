@@ -345,6 +345,8 @@ class CopsTest < Minitest::Test
       "`klass.class_eval` evaluates code from `code`, so only running it shows which methods it defines.",
     "class A\n  eval \"def \#{name}?; end\"\nend\n" =>
       "`eval` evaluates a string that defines methods named `\#{name}?`; write them with `def`, so a search finds them.",
+    "class A\n  class_eval \"def \#@name; end\"\nend\n" =>
+      "`class_eval` evaluates a string that defines methods named `\#@name`; write them with `def`, so a search finds them.",
     "class A\n  eval \"\#{code}\"\nend\n" =>
       "`eval` evaluates a string that interpolates `\#{code}`, so only running it shows which methods it defines."
   }.freeze
