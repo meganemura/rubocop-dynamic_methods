@@ -129,6 +129,14 @@ module RuboCop
       # : (AST::Node loop) -> Plan
       def plan_loop: (AST::Node loop) -> Plan
 
+      # Names what holds a loop that sits outside a class body, nearest first,
+      # since that is what the reader has to change.
+      # : (AST::Node holder) -> bot
+      def refuse_loop_outside_body: (AST::Node holder) -> bot
+
+      # : (AST::Node method) -> String
+      def inside_method: (AST::Node method) -> String
+
       # A class method that defines methods, written out at each call in the
       # same class body that gives it literal arguments. Such a call runs the
       # macro's own method: `def self.name` (or `def name` in `class << self`)

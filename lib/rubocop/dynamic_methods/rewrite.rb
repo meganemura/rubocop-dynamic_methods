@@ -189,7 +189,7 @@ module RuboCop
       #: (AST::Node loop) -> Plan
       def plan_loop(loop)
         scope, = lift(*enclosing(loop)) # steep:ignore ArgumentTypeMismatch
-        raise Refusal, "the loop is not called directly in a class or module body, or a block that opens one" unless scope?(scope)
+        refuse_loop_outside_body(scope) unless scope?(scope)
 
         scope_body = scope.body
         runs = runs_of(loop, scope_body)
@@ -217,6 +217,26 @@ module RuboCop
         Plan.new(edits: [[full_range(loop), notes + join_pieces(pieces, indent)]], names:)
       end
 
+      # Names what holds a loop that sits outside a class body, nearest first,
+      # since that is what the reader has to change.
+      #: (AST::Node holder) -> bot
+      def refuse_loop_outside_body(holder)
+        raise Refusal, inside_method(holder) if %i[def defs].include?(holder.type)
+        if BLOCKS.include?(holder.type) && ITERATORS.include?(holder.method_name)
+          raise Refusal, "the loop sits inside the loop `#{holder.send_node.source}`, and only an `each` directly in the class body is written out"
+        end
+        if BLOCKS.include?(holder.type)
+          raise Refusal, "the loop is inside `#{holder.method_name} do`, and only the code that runs the block knows which module it defines on"
+        end
+
+        raise Refusal, "the loop is not called directly in a class or module body, or a block that opens one"
+      end
+
+      #: (AST::Node method) -> String
+      def inside_method(method)
+        "it runs inside the method `#{method.method_name}`, and only its callers know which module and names it defines"
+      end
+
       # A class method that defines methods, written out at each call in the
       # same class body that gives it literal arguments. Such a call runs the
       # macro's own method: `def self.name` (or `def name` in `class << self`)
@@ -225,7 +245,7 @@ module RuboCop
       #: (AST::Node macro) -> Plan
       def plan_macro(macro)
         name = macro.method_name
-        reason = "it runs inside the method `#{name}`, and only its callers know which module and names it defines"
+        reason = inside_method(macro)
         holder = macro.parent&.begin_type? ? macro.parent.parent : macro.parent
         singleton = holder&.sclass_type? && holder.children.first.self_type?
         scope = singleton ? enclosing(holder).first : holder

@@ -277,6 +277,12 @@ class CopsTest < Minitest::Test
       "the block uses `yield`",
     "class A\n  def make(name)\n    define_method(name) { 1 }\n  end\nend\n" =>
       "it runs inside the method `make`, and only its callers know which module and names it defines",
+    "class A\n  def self.define_roles(types)\n    types.each do |type|\n      define_method(type) { type }\n    end\n  end\nend\n" =>
+      "it runs inside the method `define_roles`, and only its callers know which module and names it defines",
+    "class A\n  %i[a].each do |n|\n    %i[b c].each { |m| define_method(m) { 1 } }\n  end\nend\n" =>
+      "the loop sits inside the loop `%i[a].each`, and only an `each` directly in the class body is written out",
+    "module Ext\n  included do\n    %i[a].each { |n| define_method(n) { 1 } }\n  end\nend\n" =>
+      "the loop is inside `included do`, and only the code that runs the block knows which module it defines on",
     "module Ext\n  included do\n    define_method(:x) { 1 }\n  end\nend\n" =>
       "it is inside `included do`, and only the code that runs the block knows which module it defines on",
     "def self.build(name)\n  Class.new do\n    define_method(:label) { name }\n  end\nend\n" =>
