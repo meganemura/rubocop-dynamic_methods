@@ -27,10 +27,16 @@ CHECKOUT = File.expand_path("..", __dir__)
 
 def rubocop(dir, *args)
   libs = Dir.glob("*/lib", base: dir)
-  out, = Open3.capture2({ "BUNDLE_GEMFILE" => File.join(CHECKOUT, "Gemfile") },
-                        "bundle", "exec", "rubocop", "--cache", "false", "--only", "DynamicMethods",
-                        "--format", "json", *args, *libs, chdir: dir, err: File::NULL)
+  out, err, status = Open3.capture3({ "BUNDLE_GEMFILE" => File.join(CHECKOUT, "Gemfile") },
+                                   "bundle", "exec", "rubocop", "--cache", "false", "--only", "DynamicMethods",
+                                   "--format", "json", *args, *libs, chdir: dir)
+  # RuboCop exits 1 when it finds offenses, and 2 and up when it did not
+  # run. A failed bundle also exits 1, with no JSON, so the rescue below
+  # aborts for it. Either way stderr says why.
+  abort "rubocop did not run (#{status}):\n#{err}" unless [0, 1].include?(status.exitstatus)
   JSON.parse(out)
+rescue JSON::ParserError
+  abort "rubocop printed no JSON (#{status}):\n#{err}"
 end
 
 def defined_names(source)
