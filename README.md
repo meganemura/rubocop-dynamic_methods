@@ -117,6 +117,38 @@ The autocorrection is unsafe in RuboCop's sense: it trusts that `define_method`,
 
 [docs/decisions/0001-exact-or-refused.md](docs/decisions/0001-exact-or-refused.md) has the full rule.
 
+## When no def can be written
+
+Some reasons mean that no def can be written in this file, because only running the code fixes the names or the module:
+
+- `its name comes from ...`: the name is a value, such as a parameter.
+- `it defines the method on ...` or `it evaluates the string on ...`: the methods go to another object.
+- `it runs inside the method ...`: only its callers know the names.
+- `... which is not a literal list`: the loop runs over a value that the code computes.
+
+Such code is often right as it is, such as a module that wraps the methods its caller names:
+
+```text
+tracing.rb:5:7: C: DynamicMethods/DefineMethod: Define this method with def, so a search for its name finds it. Not autocorrected: its name comes from name.
+```
+
+Write why in a comment, and disable the cop on that line, so the next reader finds the decision instead of the offense:
+
+```ruby
+module Tracing
+  def self.wrap(klass, name)
+    klass.prepend(Module.new do
+      # The caller names the method, so no def can be written here.
+      define_method(name) do |*args, &block| # rubocop:disable DynamicMethods/DefineMethod
+        Trace.record(name) { super(*args, &block) }
+      end
+    end)
+  end
+end
+```
+
+To leave out whole files, list them under `Exclude` for the cop in `.rubocop.yml`.
+
 ## How the rewrite is checked
 
 `test/hegel/rewrite_test.rb` generates classes with hegeltest, corrects them with the cops, loads the original and the corrected class, and compares what Ruby reports: the method names by visibility, the parameters, the return values, and the instance variables a call sets.

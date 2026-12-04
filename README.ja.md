@@ -142,6 +142,41 @@ RuboCop はソースを読むだけで実行しません。
 
 決まりの全体は [docs/decisions/0001-exact-or-refused.md](docs/decisions/0001-exact-or-refused.md) にあります。
 
+## def を書けないとき
+
+理由によっては、このファイルの中では def を書けません。
+名前やモジュールが、コードを実行して初めて決まるからです。
+
+- `its name comes from ...`: 名前が引数などの値です。
+- `it defines the method on ...` と `it evaluates the string on ...`: メソッドが別のオブジェクトに定義されます。
+- `it runs inside the method ...`: 名前を知っているのは呼び出し側だけです。
+- `... which is not a literal list`: ループが、コードで計算した値を回っています。
+
+こうしたコードは、多くの場合そのままで正しいものです。
+たとえば、呼び出し側が名前を決めたメソッドを包むモジュールです。
+
+```text
+tracing.rb:5:7: C: DynamicMethods/DefineMethod: Define this method with def, so a search for its name finds it. Not autocorrected: its name comes from name.
+```
+
+理由をコメントに書き、その行で cop を無効にします。
+次に読む人は、警告ではなくその判断を目にします。
+
+```ruby
+module Tracing
+  def self.wrap(klass, name)
+    klass.prepend(Module.new do
+      # The caller names the method, so no def can be written here.
+      define_method(name) do |*args, &block| # rubocop:disable DynamicMethods/DefineMethod
+        Trace.record(name) { super(*args, &block) }
+      end
+    end)
+  end
+end
+```
+
+ファイルごと外すときは、`.rubocop.yml` でその cop の `Exclude` に並べます。
+
 ## 書き直しの確かめ方
 
 `test/hegel/rewrite_test.rb` は hegeltest でクラスを作り、cop で直し、元のクラスと直したクラスを両方読み込みます。
