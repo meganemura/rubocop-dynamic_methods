@@ -270,6 +270,19 @@ module RuboCop
       # : (AST::Node send, run run, scope_body: AST::Node?, anchor: AST::Node) -> [String, Array[String]]
       def write_string: (AST::Node send, run run, scope_body: AST::Node?, anchor: AST::Node) -> [ String, Array[String] ]
 
+      # A comment beside code that holds no interpolation, such as `# def hour`
+      # beside `def #{name}`, shows one expansion of the template. Copied onto
+      # each def, it would name another method, and a search for `def hour`
+      # would find `def min`, so it is dropped. A comment on a line of its
+      # own stays: it describes the code, not one expansion of it. So does a
+      # directive, which RDoc or a checker reads for that line on every def.
+      # : (String code, AST::Node string) -> String
+      def without_template_notes: (String code, AST::Node string) -> String
+
+      # The text of a string literal, with a NUL for each interpolation.
+      # : (AST::Node node) -> String
+      def template_of: (AST::Node node) -> String
+
       # A literal file name or line, such as `__FILE__` or `__LINE__ + 1`.
       # : (AST::Node node) -> bool
       def location?: (AST::Node node) -> bool

@@ -8,6 +8,7 @@
 #
 # - the file still parses;
 # - the file defines, with `def`, every name the cops said they would write;
+# - no def carries a comment such as `# def hour` that names another method;
 # - a second run changes nothing.
 #
 # It never loads the gems: their code is not ours to run. That the corrected
@@ -75,6 +76,10 @@ Dir.mktmpdir do |tmp|
     end
     missing = names - defined_names(source)
     failures << "#{path}: no def for #{missing.join(", ")}" unless missing.empty?
+    source.each_line.with_index(1) do |line, number|
+      own, noted = line.match(/\A\s*def\s+(?:self\.)?([^\s(;=]+).*#\s*def\s+(?:self\.)?([^\s(;=]+)/)&.captures
+      failures << "#{path}:#{number}: def #{own} carries the comment for def #{noted}" if own && own != noted
+    end
   end
   again = rubocop(corrected, "-A")["files"].sum { |f| f["offenses"].count { _1["corrected"] } }
   failures << "a second run corrected #{again} more offenses" unless again.zero?

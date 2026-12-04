@@ -108,6 +108,8 @@ RuboCop reads the source and never runs it, so a rewrite is possible only when t
   A `next` that leaves the method becomes `return`.
 - A string eval is refused after a bare `private`, `protected`, or `module_function`, because the defs it makes are public even there.
   It is also refused when the string holds more than defs, or holds a string literal that the file's `# frozen_string_literal:` comment would freeze or unfreeze: that comment does not reach code a string eval compiles.
+  A comment beside code in the string that holds no interpolation, such as `# def hour` beside `def #{name}`, shows one expansion of the string, so the defs leave it out.
+  A comment on a line of its own stays, and so does a directive beside code, such as `# :nodoc:` or `# rubocop:disable`.
   It is refused when the call passes more than the string and a literal file and line, such as `__FILE__, __LINE__ + 1`, because the defs would not run that code.
 
 The autocorrection is unsafe in RuboCop's sense: it trusts that `define_method`, `class_eval`, and `Array#each` are Ruby's own. Run it with `rubocop -A`.

@@ -8,6 +8,7 @@
 - `define_method(:a, &)` says that the body is the block given to the method around it (`&`). The reason used to name the block with empty backticks.
 - A string eval that interpolates a variable without braces, such as `class_eval "def #@name; end"`, is reported with the names it defines. It used to stop `DynamicMethods/StringEval` with an error, and the offense was lost.
 - A loop that is not written out names what holds it: the method it runs in, the loop around it, or the block such as `included do`. It used to say only that the loop is not directly in a class or module body.
+- A string eval that is written out leaves out each comment beside the code that holds no interpolation, such as `# def hour` beside `def #{name}`. Such a comment shows one expansion of the string, and copied onto every def it put `# def hour` beside `def min`. Dropping it was chosen over refusing the rewrite: a refusal leaves no `def min` for a search to find, while the defs without the comment are each found by their own name. A comment on a line of its own stays, and so does a directive beside code (`:nodoc:`, `rubocop:`, `steep:`), which speaks to RDoc or a checker about that line on every def. `bin/check-corpus` now fails when a def carries a `# def name` comment for another name.
 
 ## [0.1.0] - 2026-11-13
 

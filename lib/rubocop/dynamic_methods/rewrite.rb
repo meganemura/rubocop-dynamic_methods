@@ -748,7 +748,7 @@ module RuboCop
         end
 
         names = defs_in(code)
-        lines = code.chomp.lines(chomp: true)
+        lines = without_template_notes(code, send.first_argument).chomp.lines(chomp: true)
         # `/\A */` matches every line, so the match is never nil.
         margin = lines.reject { _1.strip.empty? }.map { _1[/\A */].size }.min || 0 # steep:ignore NoMethod
         indent = " " * anchor.loc.column
@@ -757,6 +757,37 @@ module RuboCop
           index.zero? || stripped.empty? ? stripped : indent + stripped
         end.join("\n")
         [text, names]
+      end
+
+      # A comment beside code that holds no interpolation, such as `# def hour`
+      # beside `def #{name}`, shows one expansion of the template. Copied onto
+      # each def, it would name another method, and a search for `def hour`
+      # would find `def min`, so it is dropped. A comment on a line of its
+      # own stays: it describes the code, not one expansion of it. So does a
+      # directive, which RDoc or a checker reads for that line on every def.
+      #: (String code, AST::Node string) -> String
+      def without_template_notes(code, string)
+        template = template_of(string).lines
+        lines = code.lines
+        return code if template.join == code || template.size != lines.size
+
+        RuboCop::ProcessedSource.new(code, @ruby_version, "(eval)").comments.reverse_each do |comment|
+          index = comment.loc.line - 1
+          line = lines.fetch(index)
+          before = line[0...comment.loc.column].to_s
+          next if before.strip.empty? || comment.text.match?(/\A#\s*(:nodoc:|rubocop:|steep:)/) || !template.fetch(index).chomp.end_with?(comment.text)
+
+          lines[index] = before.rstrip + line[(comment.loc.column + comment.text.size)..].to_s
+        end
+        lines.join
+      end
+
+      # The text of a string literal, with a NUL for each interpolation.
+      #: (AST::Node node) -> String
+      def template_of(node)
+        return node.value if node.str_type?
+
+        node.children.map { _1.str_type? || _1.dstr_type? ? template_of(_1) : "\0" }.join
       end
 
       # A literal file name or line, such as `__FILE__` or `__LINE__ + 1`.

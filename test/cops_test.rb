@@ -91,6 +91,66 @@ class CopsTest < Minitest::Test
     RUBY
   end
 
+  # A comment beside the code that shows one expansion, such as `# def hour`,
+  # would name another method on every other def.
+  def test_a_string_eval_drops_the_comments_that_show_one_expansion
+    source = <<~'RUBY'
+      # frozen_string_literal: true
+
+      class Clock
+        %w[hour min].each do |name|
+          class_eval <<-CODE, __FILE__, __LINE__ + 1
+            # Reads the #{name} of the time.
+            def #{name}    # def hour
+              time.#{name} #   time.hour
+            end            # end
+          CODE
+        end
+      end
+    RUBY
+    assert_equal <<~'RUBY', CopRunner.run(source).source
+      # frozen_string_literal: true
+
+      class Clock
+        # Reads the hour of the time.
+        def hour
+          time.hour
+        end
+
+        # Reads the min of the time.
+        def min
+          time.min
+        end
+      end
+    RUBY
+  end
+
+  # A directive tells RDoc or RuboCop about the line, not about one expansion.
+  def test_a_directive_beside_code_in_a_string_eval_stays_on_each_def
+    source = <<~'RUBY'
+      class Clock
+        %w[hour min].each do |name|
+          class_eval <<-CODE, __FILE__, __LINE__ + 1
+            def #{name} # :nodoc:
+              time.#{name} # steep:ignore
+            end
+          CODE
+        end
+      end
+    RUBY
+    assert_equal <<~'RUBY', CopRunner.run(source).source
+      class Clock
+        def hour # :nodoc:
+          time.hour # steep:ignore
+        end
+
+        def min # :nodoc:
+          time.min # steep:ignore
+        end
+      end
+    RUBY
+  end
+
   def test_a_block_that_opens_a_class_is_a_class_body
     source = <<~'RUBY'
       Point = Struct.new(:x, :y) do
