@@ -83,7 +83,7 @@ end
 ```
 
 ```text
-feed.rb:6:5: C: DynamicMethods/StringEval: `class_eval` evaluates a string that defines methods named `#{name}`; write them with `def`, so a search finds them. Not autocorrected: `ELEMENTS` is not frozen, and `include Parsing` runs between its assignment and the loop.
+feed.rb:6:5: C: DynamicMethods/StringEval: class_eval evaluates a string that defines methods named #{name}; write them with def, so a search finds them. Not autocorrected: ELEMENTS is not frozen, and include Parsing runs between its assignment and the loop.
 ```
 
 The reason is written for whoever writes the defs next, an agent or a person.
