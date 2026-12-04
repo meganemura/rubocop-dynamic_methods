@@ -65,7 +65,9 @@ module RuboCop
           if body.block_pass_type?
             inner = body.children.first
             return "the body is `&#{inner.value.inspect}`, which calls `#{inner.value}` on the method's first argument" if inner&.sym_type?
-            return copied(inner) || "the body is the block in `#{inner&.source}`, which the code that runs this passes in"
+            # `&` alone forwards the anonymous block of the method around it.
+            return "the body is the block given to the method around it (`&`), which the code that runs this passes in" if inner.nil?
+            return copied(inner) || "the body is the block in `#{inner.source}`, which the code that runs this passes in"
           end
           return "the body is a lambda, not a block" if body.block_type? && body.send_node.lambda_or_proc?
           copied(body) || "the body is `#{body.source}`, not a block"

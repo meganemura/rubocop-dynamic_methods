@@ -252,6 +252,8 @@ class CopsTest < Minitest::Test
       "it copies a method of `Kernel` chosen by `m`, as it is",
     "class A\n  define_method(:a, &block)\nend\n" =>
       "the body is the block in `block`, which the code that runs this passes in",
+    "class A\n  def self.make(&)\n    define_method(:a, &)\n  end\nend\n" =>
+      "the body is the block given to the method around it (`&`), which the code that runs this passes in",
     "class A\n  define_method(:mu_pp, &:pretty_inspect)\nend\n" =>
       "the body is `&:pretty_inspect`, which calls `pretty_inspect` on the method\x27s first argument",
     "class A\n  define_method(:a, -> { 1 })\nend\n" =>
