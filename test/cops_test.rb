@@ -382,11 +382,13 @@ class CopsTest < Minitest::Test
     "class A\n  class_eval code\nend\n" =>
       "`class_eval` is not given a string literal",
     "class A\n  instance_eval \"def a; end\"\nend\n" =>
-      "`instance_eval` runs the string on another receiver",
+      "a def in an `instance_eval` string defines a singleton method, which the rewrite does not write",
+    "class A\n  record.instance_eval \"def a; end\"\nend\n" =>
+      "it evaluates the string on `record`",
     "class A\n  if x\n    private\n    define_method(:a) { 1 }\n  end\nend\n" =>
       "the `if` around it calls a bare visibility method",
     "eval \"def a; end\"\n" =>
-      "`eval` runs the string on another receiver",
+      "the rewrite writes out only `class_eval` and `module_eval`",
     "class A\n  define_method(:a)\nend\n" =>
       "the body is not a block",
     "class A\n  x = define_method(:a) { 1 }\nend\n" =>
@@ -478,5 +480,20 @@ class CopsTest < Minitest::Test
   def test_a_class_eval_with_a_block_and_a_plain_def_are_not_offenses
     assert_empty messages("class A\n  class_eval do\n    def a; end\n  end\n\n  def b; end\nend\n")
     assert_empty messages("class A\n  def configure(&block) = instance_eval(&block)\nend\n")
+  end
+
+  # A class that defines its own `eval` calls that one, which runs no Ruby.
+  def test_a_call_of_the_class_own_eval_is_not_an_offense
+    assert_empty messages("class Calc\n  def run(node) = eval(node, {})\n\n  private\n\n  def eval(node, env) = env.fetch(node)\nend\n")
+    assert_empty messages("class Calc\n  def self.eval(code) = code\n\n  eval \"def b; end\"\nend\n")
+    assert_empty messages("class Calc\n  class << self\n    def class_eval(*) = nil\n  end\n\n  class_eval \"def b; end\"\nend\n")
+  end
+
+  # In the class body self is the class, so an instance `def eval` is not the
+  # one called there, and neither is a method of a class nested inside.
+  def test_a_method_the_call_cannot_reach_does_not_hide_the_offense
+    assert_equal ["4: `eval` evaluates a string that defines `b`; define it with `def`, so a search finds it."],
+                 messages("class A\n  def eval(node, env) = node\n\n  eval \"def b; :b; end\"\nend\n").map { _1.sub(/ Not autocorrected:.*/, "") }
+    assert_equal 1, messages("class Outer\n  class Inner\n    def class_eval(*) = nil\n  end\n\n  class_eval \"def ping; :pong; end\"\nend\n").size
   end
 end

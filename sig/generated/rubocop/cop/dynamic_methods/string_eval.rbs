@@ -58,6 +58,23 @@ module RuboCop
         # : (String code) -> Array[String]?
         def defined_names: (String code) -> Array[String]?
 
+        # A receiverless call of a method the class or module around it
+        # defines, such as a private `def eval(node, env)`, calls that method.
+        # Only a method self answers to counts: in a method, the other
+        # methods of its kind; in the class body, where self is the class, its
+        # singleton methods. A def in a nested class answers to another self.
+        # : (AST::Node node) -> bool
+        def own_method?: (AST::Node node) -> bool
+
+        # The names of the methods a class or module body defines directly,
+        # `private def a` included: its instance methods, or its singleton
+        # methods (`def self.a`, and the defs in `class << self`).
+        # : (AST::Node owner, singleton: bool) -> Array[Symbol]
+        def methods_of: (AST::Node owner, singleton: bool) -> Array[Symbol]
+
+        # : (AST::Node? body) -> Array[AST::Node]
+        def statements_of: (AST::Node? body) -> Array[AST::Node]
+
         # : (AST::Node node) -> String
         def refusal: (AST::Node node) -> String
       end

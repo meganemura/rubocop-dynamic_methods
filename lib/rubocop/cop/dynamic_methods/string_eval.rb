@@ -43,6 +43,7 @@ module RuboCop
           # `instance_eval(&block)` runs a block, whose defs a search finds.
           return if node.block_node || !node.arguments? || node.first_argument.block_pass_type?
           return if node.method?(:eval) && !node.receiver.nil?
+          return if node.receiver.nil? && own_method?(node)
 
           report(node, node) do
             raise RuboCop::DynamicMethods::Rewrite::Refusal, refusal(node) unless RuboCop::DynamicMethods::Rewrite.statement?(node)
@@ -104,11 +105,53 @@ module RuboCop
           parsed.ast&.each_node(:def, :defs)&.map { _1.defs_type? ? "self.#{_1.method_name}" : _1.method_name.to_s } || []
         end
 
+        # A receiverless call of a method the class or module around it
+        # defines, such as a private `def eval(node, env)`, calls that method.
+        # Only a method self answers to counts: in a method, the other
+        # methods of its kind; in the class body, where self is the class, its
+        # singleton methods. A def in a nested class answers to another self.
+        #: (AST::Node node) -> bool
+        def own_method?(node)
+          scope = node.each_ancestor(:def, :defs, :class, :module, :sclass).first
+          return false if scope.nil? || scope.sclass_type?
+
+          in_body = %i[class module].include?(scope.type)
+          owner = in_body ? scope : scope.each_ancestor(:class, :module, :sclass).first
+          singleton = !!(in_body || scope.defs_type? || owner&.sclass_type?)
+          owner = owner.each_ancestor(:class, :module).first if owner&.sclass_type?
+          return false unless owner
+
+          methods_of(owner, singleton:).include?(node.method_name)
+        end
+
+        # The names of the methods a class or module body defines directly,
+        # `private def a` included: its instance methods, or its singleton
+        # methods (`def self.a`, and the defs in `class << self`).
+        #: (AST::Node owner, singleton: bool) -> Array[Symbol]
+        def methods_of(owner, singleton:)
+          statements_of(owner.children.last).flat_map do |statement|
+            if statement.sclass_type?
+              singleton ? statements_of(statement.children.last).select { _1.type == :def } : []
+            else
+              (statement.send_type? ? [statement, *statement.arguments] : [statement]).select { _1.type == (singleton ? :defs : :def) }
+            end
+          end.map(&:method_name)
+        end
+
+        #: (AST::Node? body) -> Array[AST::Node]
+        def statements_of(body)
+          return [] unless body
+
+          body.begin_type? ? body.children : [body]
+        end
+
         #: (AST::Node node) -> String
         def refusal(node)
-          return "`#{node.method_name}` runs the string on another receiver" if %i[eval instance_eval].include?(node.method_name)
+          receiver = node.receiver
+          return "it evaluates the string on `#{receiver.source}`" if receiver && !receiver.self_type?
+          return "the rewrite writes out only `class_eval` and `module_eval`" if node.method?(:eval)
 
-          "it evaluates the string on `#{node.receiver.source}`"
+          "a def in an `instance_eval` string defines a singleton method, which the rewrite does not write"
         end
       end
     end
