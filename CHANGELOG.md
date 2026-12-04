@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - The gem ships RBS signatures for its classes in `sig/`.
+- A `define_method` in a loop that sits further left than the loop is refused with the reason that it is not indented under the loop. It used to stop the cop with an error, and the offense was lost.
 
 ## [0.1.0] - 2026-11-13
 

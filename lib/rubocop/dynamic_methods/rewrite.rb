@@ -862,7 +862,8 @@ module RuboCop
         first, *rest = text.split("\n", -1)
         rest = rest.map do |line|
           next line if line.strip.empty?
-          raise Refusal, "the definition is not indented under the loop" unless line.start_with?(" " * moved)
+          # A statement left of its loop moves right, which no slice can do.
+          raise Refusal, "the definition is not indented under the loop" if moved.negative? || !line.start_with?(" " * moved)
 
           line[moved..]
         end

@@ -297,6 +297,8 @@ class CopsTest < Minitest::Test
       "the loop calls a bare `private`, which a class body scopes differently",
     "class A\n  %i[a].each do |n|\n    define_method(n) { 1 }\n    next if n == :a\n  end\nend\n" =>
       "the loop uses `next`",
+    "class A\n  %i[a b].each do |n|\ndefine_method(n) do\n@x == n\nend\n  end\nend\n" =>
+      "the definition is not indented under the loop",
     "class A\n  define_method(:\"two words\") { 1 }\nend\n" =>
       "`two words` cannot be written after `def`",
     "class A\n  private\n\n  class_eval \"def a; end\"\nend\n" =>
