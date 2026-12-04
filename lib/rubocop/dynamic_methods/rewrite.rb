@@ -717,6 +717,10 @@ module RuboCop
         unless (1..3).cover?(send.arguments.size) && %i[str dstr].include?(send.first_argument.type) && !send.block_node
           raise Refusal, "`#{send.method_name}` is not given a string literal"
         end
+        # The defs keep the string alone, so the file and line arguments may
+        # only be values that run no code.
+        dropped = send.arguments.drop(1).find { !location?(_1) }
+        raise Refusal, "the call also passes `#{dropped.source}`, which would no longer run" if dropped
         check_visibility(scope_body, anchor)
         code = string_value(send.first_argument, run)
         if code.match?(/\b__(LINE|FILE|dir)__\b|\bModule\.nesting\b/)
@@ -733,6 +737,14 @@ module RuboCop
           index.zero? || stripped.empty? ? stripped : indent + stripped
         end.join("\n")
         [text, names]
+      end
+
+      # A literal file name or line, such as `__FILE__` or `__LINE__ + 1`.
+      #: (AST::Node node) -> bool
+      def location?(node)
+        return true if %i[str int].include?(node.type)
+
+        node.send_type? && %i[+ -].include?(node.method_name) && !!node.receiver&.int_type? && !!node.first_argument&.int_type?
       end
 
       # A def a string eval writes is public even after a bare `private`.

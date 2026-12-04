@@ -71,6 +71,9 @@ class RewriteTest < Minitest::Test
   end
 
   def compare(original, written)
+    # What the class body itself did, such as an argument a call evaluates.
+    assert_equal original.instance_variables.to_h { [_1, original.instance_variable_get(_1)] },
+                 written.instance_variables.to_h { [_1, written.instance_variable_get(_1)] }
     %i[public_instance_methods private_instance_methods protected_instance_methods].each do |list|
       assert_equal original.send(list, false).sort, written.send(list, false).sort, list
     end
@@ -271,10 +274,12 @@ class RewriteTest < Minitest::Test
                   end
       result = list == "hash" ? "\#{size}" : tc.draw(sampled_from([":\#{name}", "'\#{name}'", "%(\#{name})"]))
       frozen = tc.draw(sampled_from(["", "# frozen_string_literal: true\n", "# frozen_string_literal: false\n"]))
+      # The arguments after the string run with the class body.
+      location = tc.draw(sampled_from([", __FILE__, __LINE__ + 1", "", ", \"gen.rb\", 1", ", __FILE__, (@evaluated = __LINE__)"]))
       source = <<~RUBY
         #{frozen}#{opener}
           #{section}#{loop_head}
-            class_eval <<~CODE, __FILE__, __LINE__ + 1
+            class_eval <<~CODE#{location}
               def \#{name}(by = 1)
                 [#{result}, by]
               end

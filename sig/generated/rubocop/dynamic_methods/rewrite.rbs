@@ -262,6 +262,10 @@ module RuboCop
       # : (AST::Node send, run run, scope_body: AST::Node?, anchor: AST::Node) -> [String, Array[String]]
       def write_string: (AST::Node send, run run, scope_body: AST::Node?, anchor: AST::Node) -> [ String, Array[String] ]
 
+      # A literal file name or line, such as `__FILE__` or `__LINE__ + 1`.
+      # : (AST::Node node) -> bool
+      def location?: (AST::Node node) -> bool
+
       # A def a string eval writes is public even after a bare `private`.
       # : (AST::Node? scope_body, AST::Node anchor, ?String maker) -> void
       def check_visibility: (AST::Node? scope_body, AST::Node anchor, ?String maker) -> void

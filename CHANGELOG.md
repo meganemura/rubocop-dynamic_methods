@@ -4,6 +4,7 @@
 
 - The gem ships RBS signatures for its classes in `sig/`.
 - A `define_method` in a loop that sits further left than the loop is refused with the reason that it is not indented under the loop. It used to stop the cop with an error, and the offense was lost.
+- A string eval whose file or line argument is anything but a literal, such as `class_eval "def ping; end", note("audit.rb")`, is refused with that argument named. The autocorrection used to write the defs and drop the argument, so the code in it no longer ran.
 
 ## [0.1.0] - 2026-11-13
 
