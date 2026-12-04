@@ -102,6 +102,8 @@ RuboCop はソースを読むだけで実行しません。
   どこに定義されるかは、そのブロックを実行するコードにしか分からないからです。
   または、そこにあるリテラルの Array か Hash に対する `each` の中にあること。
   そこにある `if` や `unless` の枝の中も同じに扱い、def は枝の中に書きます。
+  `private`、`protected`、`public`、`module_function` のただ一つの引数も同じに扱います。
+  `private define_method(:a) { }` は `private def a` になります。
   定数は、同じ本体の中でループより前に一度だけ、リテラルの Array か Hash を入れていればリテラルとして扱います。
   `LIST.keys` と `LIST.values` も同じです。
   freeze していないリストでは、代入からループまでの間に、def、リテラルの定数、`attr_reader :a` のような呼び出ししか置けません。

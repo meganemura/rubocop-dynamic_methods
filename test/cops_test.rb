@@ -182,6 +182,27 @@ class CopsTest < Minitest::Test
     RUBY
   end
 
+  def test_a_define_method_given_to_private_becomes_private_def
+    source = <<~'RUBY'
+      class Gate
+        private define_method(:secret) { 1 }
+        protected define_method(:check) { |x|
+          x > 1
+        }
+      end
+    RUBY
+    assert_equal <<~'RUBY', CopRunner.run(source).source
+      class Gate
+        private def secret
+          1
+        end
+        protected def check(x)
+          x > 1
+        end
+      end
+    RUBY
+  end
+
   def test_a_singleton_method_becomes_a_def_on_self
     source = "class Config\n  define_singleton_method(:load) { |path| new(path) }\nend\n"
     assert_equal "class Config\n  def self.load(path)\n    new(path)\n  end\nend\n", CopRunner.run(source).source
@@ -413,6 +434,8 @@ class CopsTest < Minitest::Test
       "the method `flag` reads `__method__`, which is nil in a class body",
     "class A\n  %i[a].each do |n|\n    define_method(n) { 1 }\n    [1].each { define_method(:b) { 2 } }\n  end\nend\n" =>
       "the loop calls `define_method` inside `[1].each { define_method(:b) { 2 } }`",
+    "class A\n  %i[c d].each do |n|\n    private define_method(n) { 3 }\n  end\nend\n" =>
+      "the loop passes `define_method` to `private`",
     "class A\n  %i[a].each do |*n|\n    define_method(n) { 1 }\n  end\nend\n" =>
       "the loop takes parameters other than plain names",
     "class A\n  names.each do |n|\n    define_method(n) { 1 }\n  end\nend\n" =>

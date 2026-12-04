@@ -100,6 +100,11 @@ module RuboCop
 
       private
 
+      # The call of `private`, `protected`, `public`, or `module_function`
+      # whose one argument is the define_method block, if there is one.
+      # : (AST::Node statement) -> AST::Node?
+      def visibility_call: (AST::Node statement) -> AST::Node?
+
       # : (AST::Node node) -> [AST::Node, AST::Node]
       def enclosing: (AST::Node node) -> [ AST::Node, AST::Node ]
 

@@ -89,13 +89,15 @@ module RuboCop
 
       #: (AST::Node statement) -> Plan
       def plan(statement)
+        # `private define_method(:a) { }` passes :a to private, as `private def a` does.
+        anchor = visibility_call(statement) || statement
         # Steep cannot spread a tuple into positional arguments.
-        container, body = lift(*enclosing(statement)) # steep:ignore ArgumentTypeMismatch
+        container, body = lift(*enclosing(anchor)) # steep:ignore ArgumentTypeMismatch
         if scope?(container)
           scope_body = scope_body(container)
           outer = assigned_locals(scope_body, except: statement) | visible_locals(container)
           run = {} #: run
-          text, names = write(statement, run, outer, moved: 0, scope_body:)
+          text, names = write(statement, run, outer, moved: 0, scope_body:, anchor:)
           Plan.new(edits: [[full_range(statement), text]], names:)
         elsif BLOCKS.include?(container.type) && container.body.equal?(body) && ITERATORS.include?(container.method_name)
           plan_loop(container)
@@ -110,6 +112,16 @@ module RuboCop
       end
 
       private
+
+      # The call of `private`, `protected`, `public`, or `module_function`
+      # whose one argument is the define_method block, if there is one.
+      #: (AST::Node statement) -> AST::Node?
+      def visibility_call(statement)
+        call = statement.parent
+        return unless BLOCKS.include?(statement.type) && call&.send_type? && self.class.implicit?(call)
+
+        call if VISIBILITY.include?(call.method_name) && call.arguments.size == 1 && call.first_argument.equal?(statement)
+      end
 
       #: (AST::Node node) -> [AST::Node, AST::Node]
       def enclosing(node)
@@ -388,6 +400,7 @@ module RuboCop
           raise Refusal, "#{where(loop)} reads `__method__`, which is nil in a class body"
         end
         if (SPELLS + EVALS).include?(name)
+          raise Refusal, "#{where(loop)} passes `#{name}` to `#{statement.method_name}`" if VISIBILITY.include?(statement.method_name) && statement.arguments.any? { [_1, _1.children.first].any?(send) }
           raise Refusal, "#{where(loop)} calls `#{name}` inside `#{statement.source.lines.first.strip}`"
         end
         return [] unless NAME_TAKERS.include?(name) && (SAME_RESULT.include?(name) || discarded?(send, statement))

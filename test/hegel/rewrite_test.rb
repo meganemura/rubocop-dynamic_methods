@@ -173,6 +173,25 @@ class RewriteTest < Minitest::Test
     assert_operator seen[:corrected], :>, 50, seen.inspect
   end
 
+  # `private define_method(:a) { }` makes a private, as `private def a` does.
+  def test_a_corrected_define_method_given_to_a_visibility_method_keeps_its_visibility
+    seen = Hash.new(0)
+    Hegel.test(**SETTINGS) do |tc|
+      opener = tc.draw(sampled_from(OPENERS))
+      visibility = tc.draw(sampled_from(%w[private protected public]))
+      name = tc.draw(sampled_from(NAMES))
+      block = tc.draw(sampled_from(["{ |x = 1| [x, __method__] }", "{ |x = 1|\n    x\n  }", "{ @called = true }"]))
+      source = <<~RUBY
+        #{opener}
+          #{visibility} define_method(:#{name}) #{block}
+        end
+      RUBY
+      tc.note(source)
+      seen[check(source)] += 1
+    end
+    assert_operator seen[:corrected], :>, 50, seen.inspect
+  end
+
   # Calls a loop makes next to define_method, each copied once per run.
   EXTRAS = [
     'alias_method :"#{name}_alias", name',
