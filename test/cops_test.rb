@@ -320,7 +320,53 @@ class CopsTest < Minitest::Test
     "class A\n  if x\n    private\n    define_method(:a) { 1 }\n  end\nend\n" =>
       "the `if` around it calls a bare visibility method",
     "eval \"def a; end\"\n" =>
-      "`eval` runs the string on another receiver"
+      "`eval` runs the string on another receiver",
+    "class A\n  define_method(:a)\nend\n" =>
+      "the body is not a block",
+    "class A\n  x = define_method(:a) { 1 }\nend\n" =>
+      "it is not called directly in a class or module body, or a block that opens one",
+    "class A\n  %i[a].each do |n| define_method(n) do\n    1\n  end\n  end\nend\n" =>
+      "the loop starts a definition on its own line",
+    "class A\n  def self.flag(n)\n    define_method(n) { 1 }\n  end\n  prepend Module.new\n  flag :a\nend\n" =>
+      "the class prepends a module or opens its singleton class, which could take the call",
+    "class A\n  class << self\n    def flag(n)\n      define_method(n) { X }\n    end\n  end\n  flag :a\nend\n" =>
+      "the method `flag` sits in `class << self` and names a constant, which a def in the class body would look up elsewhere",
+    "class A\n  %i[a].each do |n|\n    [1].map { |n| n }\n    define_method(n) { 1 }\n  end\nend\n" =>
+      "a block in the loop reuses the name `n`",
+    "class A\n  %i[a].each do |n|\n    def x; end\n    define_method(n) { 1 }\n  end\nend\n" =>
+      "the loop holds a def, which cannot see its locals",
+    "class A\n  %i[a].each do |n|\n    class B; end\n    define_method(n) { 1 }\n  end\nend\n" =>
+      "the loop opens a class or module, which cannot see its locals",
+    "class A\n  %i[a].each do |n|\n    X = 1\n    define_method(n) { 1 }\n  end\nend\n" =>
+      "the loop assigns a constant",
+    "class A\n  def self.flag(n)\n    yield\n    define_method(n) { 1 }\n  end\n  flag :a\nend\n" =>
+      "the method uses `yield`",
+    "class A\n  def self.flag(n)\n    p __method__\n    define_method(n) { 1 }\n  end\n  flag :a\nend\n" =>
+      "the method `flag` reads `__method__`, which is nil in a class body",
+    "class A\n  %i[a].each do |n|\n    define_method(n) { 1 }\n    [1].each { define_method(:b) { 2 } }\n  end\nend\n" =>
+      "the loop calls `define_method` inside `[1].each { define_method(:b) { 2 } }`",
+    "class A\n  %i[a].each do |*n|\n    define_method(n) { 1 }\n  end\nend\n" =>
+      "the loop takes parameters other than plain names",
+    "class A\n  names.each do |n|\n    define_method(n) { 1 }\n  end\nend\n" =>
+      "the loop runs over `names`, which is not a literal list",
+    "class A\n  define_method(:a) { X = 1 }\nend\n" =>
+      "the block assigns a constant, which a def cannot",
+    "class A\n  define_method(:a) do\n    class B; end\n  end\nend\n" =>
+      "the block opens a class or module, which a def cannot",
+    "class A\n  define_method(:a) do\n    def b; end\n  end\nend\n" =>
+      "the block holds a def",
+    "class A\n  define_method(:a) do\n    break 1\n  end\nend\n" =>
+      "the block uses `break` outside a loop",
+    "class A\n  %i[a].each do |n|\n    define_method(n) do\n      \"x\n      y\"\n    end\n  end\nend\n" =>
+      "the block holds a string that spans lines, which moving the code would change",
+    "class A\n  class_eval \"def a; \#{@x}; end\"\nend\n" =>
+      "the string interpolates `\#{@x}`, which is not a loop variable over literals",
+    "class A\n  class_eval \"def a; \#@x; end\"\nend\n" =>
+      "the string holds `@x`",
+    "class A\n  define_method(name) { 1 }\nend\n" =>
+      "its name comes from `name`",
+    "class A\n  class_eval <<~R; x = 1\n    def a; end\n  R\nend\n" =>
+      "code follows the heredoc's opening line"
   }.freeze
 
   def test_a_refused_rewrite_names_its_reason_and_changes_nothing
