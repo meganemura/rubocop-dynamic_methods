@@ -62,8 +62,8 @@ module RuboCop
 
         # `Kernel.instance_method(:send)` or `Time.method(:now)`: the method is
         # copied as it is, and a def would be a new method that calls it.
-        # : (AST::Node? node) -> String?
-        def copied: (AST::Node? node) -> String?
+        # : (AST::Node node) -> String?
+        def copied: (AST::Node node) -> String?
       end
     end
   end

@@ -265,7 +265,7 @@ module RuboCop
         name = macro.method_name
         reason = inside_method(macro)
         holder = macro.parent&.begin_type? ? macro.parent.parent : macro.parent
-        singleton = holder&.sclass_type? && holder.children.first.self_type?
+        singleton = !!(holder&.sclass_type? && holder.children.first.self_type?)
         scope = singleton ? enclosing(holder).first : holder
         raise Refusal, reason unless (macro.defs_type? ? macro.receiver.self_type? : singleton) && %i[class module].include?(scope&.type)
 
@@ -309,7 +309,7 @@ module RuboCop
         end
       end
 
-      #: (AST::Node macro, AST::Node scope_body, bool? singleton) -> void
+      #: (AST::Node macro, AST::Node scope_body, bool singleton) -> void
       def check_macro(macro, scope_body, singleton)
         defs = scope_body.each_node(:def, :defs).count do |node|
           node.method_name == macro.method_name && (node.defs_type? || node.parent&.sclass_type? || node.parent&.parent&.sclass_type?)
@@ -565,7 +565,7 @@ module RuboCop
       # Code that defines and runs nothing else, so it cannot reach a list.
       # Reading a constant can run code too, through autoload, and a parent
       # class can run code through `inherited`, so only core parents count.
-      #: (AST::Node node) -> bool?
+      #: (AST::Node node) -> bool
       def inert?(node)
         case node.type
         when :def, :defs, :str, :sym, :int, :nil, :true, :false then true
@@ -574,7 +574,7 @@ module RuboCop
             (node.type == :module || node.parent_class.nil? || core_constant?(node.parent_class, CORE_PARENTS)) &&
             statements_of(node.body).all? { inert?(_1) }
         when :casgn
-          node.namespace.nil? && node.expression && literal_tree?(node.expression)
+          node.namespace.nil? && !node.expression.nil? && literal_tree?(node.expression)
         when :send
           self.class.implicit?(node) && (NAME_TAKERS + %i[private_constant public_constant]).include?(node.method_name) &&
             node.arguments.all? { %i[sym str].include?(_1.type) }

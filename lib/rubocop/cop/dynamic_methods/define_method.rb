@@ -89,9 +89,9 @@ module RuboCop
 
         # `Kernel.instance_method(:send)` or `Time.method(:now)`: the method is
         # copied as it is, and a def would be a new method that calls it.
-        #: (AST::Node? node) -> String?
+        #: (AST::Node node) -> String?
         def copied(node)
-          return unless node&.send_type? && %i[instance_method method].include?(node.method_name) && node.first_argument
+          return unless node.send_type? && %i[instance_method method].include?(node.method_name) && node.first_argument
           unless %i[sym str].include?(node.first_argument.type)
             owner = node.receiver ? " of `#{node.receiver.source.delete_prefix("::")}`" : ""
             return "it copies a method#{owner} chosen by `#{node.first_argument.source}`, as it is"

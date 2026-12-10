@@ -158,8 +158,8 @@ module RuboCop
       # : (AST::Node macro, AST::Node scope_body) -> Array[[AST::Node, run]]
       def macro_calls: (AST::Node macro, AST::Node scope_body) -> Array[[ AST::Node, run ]]
 
-      # : (AST::Node macro, AST::Node scope_body, bool? singleton) -> void
-      def check_macro: (AST::Node macro, AST::Node scope_body, bool? singleton) -> void
+      # : (AST::Node macro, AST::Node scope_body, bool singleton) -> void
+      def check_macro: (AST::Node macro, AST::Node scope_body, bool singleton) -> void
 
       # The nodes of a body that run with it, leaving out the bodies of defs.
       # NODE is any child of a node: a node, a Symbol, a literal, or nil.
@@ -232,8 +232,8 @@ module RuboCop
       # Code that defines and runs nothing else, so it cannot reach a list.
       # Reading a constant can run code too, through autoload, and a parent
       # class can run code through `inherited`, so only core parents count.
-      # : (AST::Node node) -> bool?
-      def inert?: (AST::Node node) -> bool?
+      # : (AST::Node node) -> bool
+      def inert?: (AST::Node node) -> bool
 
       # A literal made of literals, frozen or not.
       # : (AST::Node node) -> bool
