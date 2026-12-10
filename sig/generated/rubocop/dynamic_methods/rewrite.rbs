@@ -113,8 +113,11 @@ module RuboCop
       # : (AST::Node container, AST::Node body) -> [AST::Node, AST::Node]
       def lift: (AST::Node container, AST::Node body) -> [ AST::Node, AST::Node ]
 
-      # : (AST::Node scope) -> AST::Node?
-      def scope_body: (AST::Node scope) -> AST::Node?
+      # The body of SCOPE that holds NODE. The superclass of a class, or the
+      # object of `class <<`, runs before the body opens, with the self of
+      # the code around it, so a def there would define elsewhere.
+      # : (AST::Node scope, AST::Node node) -> AST::Node
+      def scope_body: (AST::Node scope, AST::Node node) -> AST::Node
 
       # A class or module body, or a block that Ruby runs as one: a def and a
       # define_method there define on the same module, with the same default

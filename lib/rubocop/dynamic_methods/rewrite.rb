@@ -94,7 +94,7 @@ module RuboCop
         # Steep cannot spread a tuple into positional arguments.
         container, body = lift(*enclosing(anchor)) # steep:ignore ArgumentTypeMismatch
         if scope?(container)
-          scope_body = scope_body(container)
+          scope_body = scope_body(container, anchor)
           outer = assigned_locals(scope_body, except: statement) | visible_locals(container)
           run = {} #: run
           text, names = write(statement, run, outer, moved: 0, scope_body:, anchor:)
@@ -146,9 +146,15 @@ module RuboCop
         [container, body]
       end
 
-      #: (AST::Node scope) -> AST::Node?
-      def scope_body(scope)
-        scope.body
+      # The body of SCOPE that holds NODE. The superclass of a class, or the
+      # object of `class <<`, runs before the body opens, with the self of
+      # the code around it, so a def there would define elsewhere.
+      #: (AST::Node scope, AST::Node node) -> AST::Node
+      def scope_body(scope, node)
+        body = scope.body
+        raise Refusal, NOT_IN_BODY unless body && (body.equal?(node) || node.each_ancestor.any? { _1.equal?(body) })
+
+        body
       end
 
       # A class or module body, or a block that Ruby runs as one: a def and a
@@ -203,7 +209,7 @@ module RuboCop
         scope, = lift(*enclosing(loop)) # steep:ignore ArgumentTypeMismatch
         refuse_loop_outside_body(scope) unless scope?(scope)
 
-        scope_body = scope.body
+        scope_body = scope_body(scope, loop)
         runs = runs_of(loop, scope_body)
         statements = loop.body.begin_type? ? loop.body.children : [loop.body]
 
@@ -263,7 +269,7 @@ module RuboCop
         scope = singleton ? enclosing(holder).first : holder
         raise Refusal, reason unless (macro.defs_type? ? macro.receiver.self_type? : singleton) && %i[class module].include?(scope&.type)
 
-        scope_body = scope.body
+        scope_body = scope_body(scope, macro)
         calls = macro_calls(macro, scope_body)
         raise Refusal, "#{reason}; no call in this class body gives it literal arguments" if calls.empty?
 

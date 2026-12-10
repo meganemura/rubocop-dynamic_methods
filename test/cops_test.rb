@@ -414,6 +414,18 @@ class CopsTest < Minitest::Test
       "the body is not a block",
     "class A\n  x = define_method(:a) { 1 }\nend\n" =>
       "it is not called directly in a class or module body, or a block that opens one",
+    "class A < define_method(:a) { 1 }\n  def b; end\nend\n" =>
+      "it is not called directly in a class or module body, or a block that opens one",
+    "class A < define_method(:a) { 1 }\nend\n" =>
+      "it is not called directly in a class or module body, or a block that opens one",
+    "class << define_method(:a) { 1 }\n  def b; end\nend\n" =>
+      "it is not called directly in a class or module body, or a block that opens one",
+    "class A < class_eval(\"def a; end\")\n  def b; end\nend\n" =>
+      "it is not called directly in a class or module body, or a block that opens one",
+    "class A < %i[a].each { |n| define_method(n) { 1 } }\n  def b; end\nend\n" =>
+      "it is not called directly in a class or module body, or a block that opens one",
+    "class A < def self.m(n) = define_method(n) { 1 }\n  m :x\nend\n" =>
+      "it is not called directly in a class or module body, or a block that opens one",
     "class A\n  %i[a].each do |n| define_method(n) do\n    1\n  end\n  end\nend\n" =>
       "the loop starts a definition on its own line",
     "class A\n  def self.flag(n)\n    define_method(n) { 1 }\n  end\n  prepend Module.new\n  flag :a\nend\n" =>
