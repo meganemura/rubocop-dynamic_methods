@@ -293,7 +293,7 @@ module RuboCop
 
       # The calls of the macro after its def, each a statement of the class
       # body with one literal for each parameter, as [call, run] pairs.
-      #: (AST::Node macro, AST::Node? scope_body) -> Array[[AST::Node, run]]
+      #: (AST::Node macro, AST::Node scope_body) -> Array[[AST::Node, run]]
       def macro_calls(macro, scope_body)
         params = macro.arguments.children
         raise Refusal, "the method `#{macro.method_name}` takes parameters other than plain names" unless params.all?(&:arg_type?)
@@ -452,7 +452,7 @@ module RuboCop
       end
 
       # Each run of the loop as variable name => Value.
-      #: (AST::Node loop, AST::Node? scope_body) -> Array[run]
+      #: (AST::Node loop, AST::Node scope_body) -> Array[run]
       def runs_of(loop, scope_body)
         send = loop.send_node
         raise Refusal, "the loop is `#{send.method_name}`, not `each`" unless %i[each each_pair].include?(send.method_name)
@@ -481,7 +481,7 @@ module RuboCop
       # The literals a loop runs over: Values, or [Value, Value] pairs.
       # The caller reads the first element to tell the two shapes apart, which
       # a union of the two Array types would not let it do.
-      #: (AST::Node? node, AST::Node? scope_body, AST::Node loop) -> Array[untyped]
+      #: (AST::Node? node, AST::Node scope_body, AST::Node loop) -> Array[untyped]
       def list_of(node, scope_body, loop)
         return hash_part(node, scope_body, loop) if node&.send_type? && %i[keys values].include?(node.method_name) && !node.arguments?
 
@@ -503,7 +503,7 @@ module RuboCop
       end
 
       # `LIST.keys` or `LIST.values` of a literal Hash, as the Values of one side.
-      #: (AST::Node node, AST::Node? scope_body, AST::Node loop) -> Array[Value]
+      #: (AST::Node node, AST::Node scope_body, AST::Node loop) -> Array[Value]
       def hash_part(node, scope_body, loop)
         pairs = list_of(node.receiver, scope_body, loop)
         raise Refusal, "the loop runs over `#{node.source}`, which is not the keys or values of a literal Hash" unless pairs.first.is_a?(Array)
@@ -514,7 +514,7 @@ module RuboCop
       # A constant set once in this body, before the loop, to a literal list.
       # A bare constant could also come from an outer module or an ancestor,
       # which another file can set or reopen, so only this body counts.
-      #: (AST::Node node, AST::Node? scope_body, AST::Node loop) -> AST::Node
+      #: (AST::Node node, AST::Node scope_body, AST::Node loop) -> AST::Node
       def constant_value(node, scope_body, loop)
         unless node.namespace.nil?
           raise Refusal, "the loop runs over `#{node.source}`, a constant of another module, which another file can change"
@@ -538,7 +538,7 @@ module RuboCop
       # An unfrozen list stays as written only when no code between its
       # assignment and the loop could change it: the statements there may
       # only define, or call a method of NAME_TAKERS with literal names.
-      #: (Symbol name, AST::Node set, AST::Node loop, AST::Node? scope_body) -> void
+      #: (Symbol name, AST::Node set, AST::Node loop, AST::Node scope_body) -> void
       def check_untouched(name, set, loop, scope_body)
         between = statements_of(scope_body).select do
           _1.source_range.begin_pos >= set.source_range.end_pos && _1.source_range.end_pos <= loop.source_range.begin_pos
@@ -632,7 +632,7 @@ module RuboCop
         names.uniq
       end
 
-      #: (AST::Node statement, run run, Array[Symbol] outer, moved: Integer, scope_body: AST::Node?, ?loop: AST::Node?, ?anchor: AST::Node) -> [String, Array[String]]
+      #: (AST::Node statement, run run, Array[Symbol] outer, moved: Integer, scope_body: AST::Node, ?loop: AST::Node?, ?anchor: AST::Node) -> [String, Array[String]]
       def write(statement, run, outer, moved:, scope_body:, loop: nil, anchor: loop || statement)
         if BLOCKS.include?(statement.type)
           write_block(statement, run, outer, moved:, loop:, column: anchor.loc.column)
@@ -751,7 +751,7 @@ module RuboCop
         false
       end
 
-      #: (AST::Node send, run run, scope_body: AST::Node?, anchor: AST::Node) -> [String, Array[String]]
+      #: (AST::Node send, run run, scope_body: AST::Node, anchor: AST::Node) -> [String, Array[String]]
       def write_string(send, run, scope_body:, anchor:)
         unless (1..3).cover?(send.arguments.size) && %i[str dstr].include?(send.first_argument.type) && !send.block_node
           raise Refusal, "`#{send.method_name}` is not given a string literal"
@@ -818,7 +818,7 @@ module RuboCop
       end
 
       # A def a string eval writes is public even after a bare `private`.
-      #: (AST::Node? scope_body, AST::Node anchor, ?String maker) -> void
+      #: (AST::Node scope_body, AST::Node anchor, ?String maker) -> void
       def check_visibility(scope_body, anchor, maker = "a string eval")
         last = statements_of(scope_body)
                .take_while { _1.source_range.begin_pos < anchor.source_range.begin_pos }

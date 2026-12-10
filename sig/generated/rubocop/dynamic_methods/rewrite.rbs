@@ -155,8 +155,8 @@ module RuboCop
 
       # The calls of the macro after its def, each a statement of the class
       # body with one literal for each parameter, as [call, run] pairs.
-      # : (AST::Node macro, AST::Node? scope_body) -> Array[[AST::Node, run]]
-      def macro_calls: (AST::Node macro, AST::Node? scope_body) -> Array[[ AST::Node, run ]]
+      # : (AST::Node macro, AST::Node scope_body) -> Array[[AST::Node, run]]
+      def macro_calls: (AST::Node macro, AST::Node scope_body) -> Array[[ AST::Node, run ]]
 
       # : (AST::Node macro, AST::Node scope_body, bool? singleton) -> void
       def check_macro: (AST::Node macro, AST::Node scope_body, bool? singleton) -> void
@@ -199,30 +199,30 @@ module RuboCop
       def folded_name: (AST::Node node, run run) -> Symbol?
 
       # Each run of the loop as variable name => Value.
-      # : (AST::Node loop, AST::Node? scope_body) -> Array[run]
-      def runs_of: (AST::Node loop, AST::Node? scope_body) -> Array[run]
+      # : (AST::Node loop, AST::Node scope_body) -> Array[run]
+      def runs_of: (AST::Node loop, AST::Node scope_body) -> Array[run]
 
       # The literals a loop runs over: Values, or [Value, Value] pairs.
       # The caller reads the first element to tell the two shapes apart, which
       # a union of the two Array types would not let it do.
-      # : (AST::Node? node, AST::Node? scope_body, AST::Node loop) -> Array[untyped]
-      def list_of: (AST::Node? node, AST::Node? scope_body, AST::Node loop) -> Array[untyped]
+      # : (AST::Node? node, AST::Node scope_body, AST::Node loop) -> Array[untyped]
+      def list_of: (AST::Node? node, AST::Node scope_body, AST::Node loop) -> Array[untyped]
 
       # `LIST.keys` or `LIST.values` of a literal Hash, as the Values of one side.
-      # : (AST::Node node, AST::Node? scope_body, AST::Node loop) -> Array[Value]
-      def hash_part: (AST::Node node, AST::Node? scope_body, AST::Node loop) -> Array[Value]
+      # : (AST::Node node, AST::Node scope_body, AST::Node loop) -> Array[Value]
+      def hash_part: (AST::Node node, AST::Node scope_body, AST::Node loop) -> Array[Value]
 
       # A constant set once in this body, before the loop, to a literal list.
       # A bare constant could also come from an outer module or an ancestor,
       # which another file can set or reopen, so only this body counts.
-      # : (AST::Node node, AST::Node? scope_body, AST::Node loop) -> AST::Node
-      def constant_value: (AST::Node node, AST::Node? scope_body, AST::Node loop) -> AST::Node
+      # : (AST::Node node, AST::Node scope_body, AST::Node loop) -> AST::Node
+      def constant_value: (AST::Node node, AST::Node scope_body, AST::Node loop) -> AST::Node
 
       # An unfrozen list stays as written only when no code between its
       # assignment and the loop could change it: the statements there may
       # only define, or call a method of NAME_TAKERS with literal names.
-      # : (Symbol name, AST::Node set, AST::Node loop, AST::Node? scope_body) -> void
-      def check_untouched: (Symbol name, AST::Node set, AST::Node loop, AST::Node? scope_body) -> void
+      # : (Symbol name, AST::Node set, AST::Node loop, AST::Node scope_body) -> void
+      def check_untouched: (Symbol name, AST::Node set, AST::Node loop, AST::Node scope_body) -> void
 
       # Whether the code reads the constant as it runs; a def's body reads it
       # only when the method is called, after the loop.
@@ -250,8 +250,8 @@ module RuboCop
       # : (AST::Node? body, except: AST::Node) -> Array[Symbol]
       def assigned_locals: (AST::Node? body, except: AST::Node) -> Array[Symbol]
 
-      # : (AST::Node statement, run run, Array[Symbol] outer, moved: Integer, scope_body: AST::Node?, ?loop: AST::Node?, ?anchor: AST::Node) -> [String, Array[String]]
-      def write: (AST::Node statement, run run, Array[Symbol] outer, moved: Integer, scope_body: AST::Node?, ?loop: AST::Node?, ?anchor: AST::Node) -> [ String, Array[String] ]
+      # : (AST::Node statement, run run, Array[Symbol] outer, moved: Integer, scope_body: AST::Node, ?loop: AST::Node?, ?anchor: AST::Node) -> [String, Array[String]]
+      def write: (AST::Node statement, run run, Array[Symbol] outer, moved: Integer, scope_body: AST::Node, ?loop: AST::Node?, ?anchor: AST::Node) -> [ String, Array[String] ]
 
       # : (AST::Node block, run run, Array[Symbol] outer, moved: Integer, loop: AST::Node?, column: Integer) -> [String, Array[String]]
       def write_block: (AST::Node block, run run, Array[Symbol] outer, moved: Integer, loop: AST::Node?, column: Integer) -> [ String, Array[String] ]
@@ -275,8 +275,8 @@ module RuboCop
       # : (AST::Node node, AST::Node block) -> bool
       def own_level?: (AST::Node node, AST::Node block) -> bool
 
-      # : (AST::Node send, run run, scope_body: AST::Node?, anchor: AST::Node) -> [String, Array[String]]
-      def write_string: (AST::Node send, run run, scope_body: AST::Node?, anchor: AST::Node) -> [ String, Array[String] ]
+      # : (AST::Node send, run run, scope_body: AST::Node, anchor: AST::Node) -> [String, Array[String]]
+      def write_string: (AST::Node send, run run, scope_body: AST::Node, anchor: AST::Node) -> [ String, Array[String] ]
 
       # A comment beside code that holds no interpolation, such as `# def hour`
       # beside `def #{name}`, shows one expansion of the template. Copied onto
@@ -296,8 +296,8 @@ module RuboCop
       def location?: (AST::Node node) -> bool
 
       # A def a string eval writes is public even after a bare `private`.
-      # : (AST::Node? scope_body, AST::Node anchor, ?String maker) -> void
-      def check_visibility: (AST::Node? scope_body, AST::Node anchor, ?String maker) -> void
+      # : (AST::Node scope_body, AST::Node anchor, ?String maker) -> void
+      def check_visibility: (AST::Node scope_body, AST::Node anchor, ?String maker) -> void
 
       # : (AST::Node node, run run) -> String
       def string_value: (AST::Node node, run run) -> String
