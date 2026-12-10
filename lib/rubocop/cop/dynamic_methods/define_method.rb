@@ -14,6 +14,11 @@ module RuboCop
       # literal list there. Otherwise the offense names the reason, and the
       # method is left for a person or an agent to write.
       #
+      # With `AllowSingletonMethodOnLocal: true`, a `define_singleton_method`
+      # on a local variable or a parameter is not reported. That is how a test
+      # or a preview replaces a method on one object: no def can be written for
+      # it, and the method it replaces keeps its own def for a search to find.
+      #
       # The autocorrection is unsafe: it trusts that `define_method` and
       # `Array#each` are Ruby's own.
       #
@@ -41,6 +46,7 @@ module RuboCop
         #: (AST::Node node) -> void
         def on_send(node)
           return unless node.block_node || node.arguments?
+          return if allowed_local?(node)
 
           statement = node.block_node || node
           report(node, statement) do
@@ -49,6 +55,14 @@ module RuboCop
         end
 
         private
+
+        #: (AST::Node node) -> bool
+        def allowed_local?(node)
+          return false unless cop_config["AllowSingletonMethodOnLocal"] && node.method?(:define_singleton_method)
+
+          # A parameter reads as `lvar` too, and it is as local as an assigned one.
+          node.receiver&.lvar_type? == true
+        end
 
         #: (AST::Node node) -> String
         def refusal(node)

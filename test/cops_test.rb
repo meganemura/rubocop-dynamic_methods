@@ -500,6 +500,37 @@ class CopsTest < Minitest::Test
                  messages("class A\n  def method_missing(name, *) = super\nend\n")
   end
 
+def test_a_method_missing_that_looks_its_name_up_in_a_hash_names_the_hash
+  hint = "Define the methods `method_missing` answers with `def`, so a search for their names finds them. " \
+         "It looks the name up in `@values`: when its keys are known, list them with `Struct`, `Data.define`, or `attr_reader`."
+  {
+    "def method_missing(name, *) = @values.fetch(name)" => hint,
+    "def method_missing(name, *args)\n    @values.key?(name) ? @values[name.to_sym] : super\n  end" => hint,
+    "def method_missing(name, *) = @values.dig(name.to_s, :value)" => hint,
+    "def method_missing(name, *) = @values.fetch(:fixed)" => CopsTest::MISSING,
+    "def method_missing(name, *) = values.fetch(name)" => CopsTest::MISSING,
+    "def method_missing(*) = @values.fetch(:a)" => CopsTest::MISSING
+  }.each do |method, message|
+    assert_equal ["2: #{message}"], messages("class A\n  #{method}\nend\n"), method
+  end
+end
+
+MISSING = "Define the methods `method_missing` answers with `def`, so a search for their names finds them."
+
+def test_a_singleton_method_on_a_local_is_allowed_when_configured
+  source = "def build_record(base)\n  record = Record.new\n  record.define_singleton_method(:children) { [] }\n  base.define_singleton_method(:a) { 1 }\n  @record.define_singleton_method(:b) { 2 }\n  record.define_method(:c) { 3 }\nend\n"
+  allowed = lambda do |value|
+    config = RuboCop::Config.new(
+      CopRunner.config.to_h.merge("DynamicMethods/DefineMethod" => CopRunner.config.for_cop("DynamicMethods/DefineMethod").merge("AllowSingletonMethodOnLocal" => value)),
+      "(test)"
+    )
+    team = RuboCop::Cop::Team.mobilize([RuboCop::Cop::DynamicMethods::DefineMethod], config, raise_error: true, stdin: source)
+    team.investigate(RuboCop::ProcessedSource.new(source, 3.4, "test.rb")).offenses.map(&:line)
+  end
+  assert_equal [3, 4, 5, 6], allowed.call(false)
+  assert_equal [5, 6], allowed.call(true)
+end
+
   def test_a_class_eval_with_a_block_and_a_plain_def_are_not_offenses
     assert_empty messages("class A\n  class_eval do\n    def a; end\n  end\n\n  def b; end\nend\n")
     assert_empty messages("class A\n  def configure(&block) = instance_eval(&block)\nend\n")

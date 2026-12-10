@@ -6,6 +6,7 @@ DynamicMethods/DefineMethod:
   Enabled: true
   SafeAutoCorrect: false
   VersionAdded: '0.1'
+  AllowSingletonMethodOnLocal: false
 
 DynamicMethods/StringEval:
   Description: Write the defs a string eval holds as code, so a search for `def name` finds them.

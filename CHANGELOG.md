@@ -13,6 +13,10 @@
 - `private define_method(:secret) { 1 }`, and the same with `protected`, `public`, or `module_function`, is autocorrected to `private def secret`. It used to be refused with the reason that it is not called directly in a class or module body. In a loop it is still refused, and the reason says that the loop passes `define_method` to `private`.
 - `bin/check-corpus` prints the error of a RuboCop or Bundler run that fails, and exits 1. It used to hide that error and stop with `JSON::ParserError`.
 - The README says which reasons mean that no def can be written in the file, and how to mark such code: a comment with the reason and `# rubocop:disable` on that line, or `Exclude` in `.rubocop.yml`.
+- `DynamicMethods/DefineMethod` takes `AllowSingletonMethodOnLocal`. Set to `true`, it does not report `define_singleton_method` on a local variable or a parameter, which is how a test or a preview replaces a method on one object. It is `false` by default.
+- `DynamicMethods/MethodMissing` names the Hash a `method_missing` looks the name up in, such as `@values` in `@values.fetch(name)`, and says that `Struct`, `Data.define`, or `attr_reader` can list its keys when they are known.
+- The README says that `--format offenses` marks a whole cop `[Unsafe Correctable]`, including offenses that end in `Not autocorrected:`, and which output counts the offenses `rubocop -A` corrects.
+- The README and `docs/decisions/0003-rails-macros-are-not-reported.md` say why Rails macros such as `scope`, `enum`, and `attribute` are not reported.
 
 ## [0.1.0] - 2026-11-13
 

@@ -8,6 +8,12 @@ module RuboCop
       # method it answers with `def`, or with a call this department can
       # rewrite.
       #
+      # When the body looks the method's name up in a Hash held in an
+      # instance variable, the offense names that Hash: such a class is
+      # usually a record whose keys are known, and `Struct`, `Data.define`,
+      # or `attr_reader` lists them. No rewrite is offered, because only the
+      # code that fills the Hash knows its keys.
+      #
       # @example
       #   # bad
       #   def method_missing(name, *args)
@@ -19,10 +25,22 @@ module RuboCop
       class MethodMissing < Base
         MSG: String
 
+        LOOKUPS: Array[Symbol]
+
         # : (AST::Node node) -> void
         def on_def: (AST::Node node) -> void
 
         alias on_defs on_def
+
+        private
+
+        # The instance variable a lookup such as `@values.fetch(name)` or
+        # `@values[name.to_sym]` reads, where `name` is the first parameter.
+        # : (AST::Node node) -> String?
+        def looked_up_hash: (AST::Node node) -> String?
+
+        # : (AST::Node? node, Symbol name) -> bool
+        def names_param?: (AST::Node? node, Symbol name) -> bool
       end
     end
   end

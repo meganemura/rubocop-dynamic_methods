@@ -76,6 +76,7 @@ module RuboCop
       def hash_type?: () -> bool
       def if_type?: () -> bool
       def int_type?: () -> bool
+      def ivar_type?: () -> bool
       def lvar_type?: () -> bool
       def lvasgn_type?: () -> bool
       def numblock_type?: () -> bool
@@ -151,6 +152,7 @@ module RuboCop
       def add_offense: (untyped node_or_range, ?message: String?) ?{ (Corrector) -> void } -> void
       def processed_source: () -> AST::ProcessedSource
       def target_ruby_version: () -> Float
+      def cop_config: () -> Hash[String, untyped]
     end
 
     module AutoCorrector

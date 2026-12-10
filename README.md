@@ -149,6 +149,74 @@ end
 
 To leave out whole files, list them under `Exclude` for the cop in `.rubocop.yml`.
 
+### A method replaced on one object
+
+A test or a preview often replaces a method on one object:
+
+```ruby
+def build_record
+  record = Record.new(name: "a")
+  record.define_singleton_method(:children) { [] }
+  record
+end
+```
+
+No def can be written for it, and the method it replaces keeps its own def for a search to find.
+`AllowSingletonMethodOnLocal: true` stops reporting `define_singleton_method` on a local variable or a parameter:
+
+```yaml
+DynamicMethods/DefineMethod:
+  AllowSingletonMethodOnLocal: true
+```
+
+It is off by default, because the same call in application code adds a method that no search finds.
+To keep it on there and quiet in tests, leave the test directories out instead:
+
+```yaml
+DynamicMethods/DefineMethod:
+  Exclude:
+    - "spec/**/*"
+    - "test/**/*"
+```
+
+### A `method_missing` that reads a Hash
+
+A class that answers its attributes from a Hash through `method_missing` is reported with the Hash it reads:
+
+```ruby
+class Attributes
+  def initialize(**values) = @values = values
+
+  def method_missing(name, *) = @values.fetch(name)
+
+  def respond_to_missing?(name, include_private = false) = @values.key?(name) || super
+end
+```
+
+```text
+attributes.rb:4:7: C: DynamicMethods/MethodMissing: Define the methods method_missing answers with def, so a search for their names finds them. It looks the name up in @values: when its keys are known, list them with Struct, Data.define, or attr_reader.
+```
+
+When the keys are known, `Data.define(:name, :email)` or `attr_reader :name, :email` gives each one a name a search finds.
+The cop does not rewrite it, because only the code that fills the Hash knows the keys.
+
+### `[Unsafe Correctable]` on offenses that are not corrected
+
+`rubocop --format offenses` prints `[Unsafe Correctable]` beside `DynamicMethods/DefineMethod` and `DynamicMethods/StringEval`, and counts every offense of the cop under it, including the ones that end in `Not autocorrected:`.
+That formatter marks a cop, not an offense.
+The default formatter marks each offense that `rubocop -A` corrects with `[Correctable]`, and its last line counts them:
+
+```text
+1 file inspected, 2 offenses detected, 1 offense autocorrectable
+```
+
+## What the cops leave out
+
+Rails macros such as `attribute`, `enum`, `scope`, `alias_attribute`, `has_many`, and `store_accessor` define methods too, and they are not reported.
+Each one names its methods in a declaration in the class body, and Rails documents the names it makes from that name: `enum :state, { paid: 1 }` makes `paid?` and `paid!`, so a search for `paid` finds the line.
+No def can replace such a macro, because it does more than define a method, such as casting types or building queries.
+A report would name code that is right as it is in nearly every model, and teach the reader to ignore the cops.
+
 ## How the rewrite is checked
 
 `test/hegel/rewrite_test.rb` generates classes with hegeltest, corrects them with the cops, loads the original and the corrected class, and compares what Ruby reports: the method names by visibility, the parameters, the return values, and the instance variables a call sets.

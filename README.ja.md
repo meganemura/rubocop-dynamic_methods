@@ -177,6 +177,80 @@ end
 
 ファイルごと外すときは、`.rubocop.yml` でその cop の `Exclude` に並べます。
 
+### 1 つのオブジェクトのメソッドを差し替えるとき
+
+テストやプレビューでは、1 つのオブジェクトだけのメソッドを差し替えることがあります。
+
+```ruby
+def build_record
+  record = Record.new(name: "a")
+  record.define_singleton_method(:children) { [] }
+  record
+end
+```
+
+これは def にできません。
+差し替えられる元のメソッドには自分の def があるので、検索でも見つかります。
+`AllowSingletonMethodOnLocal: true` にすると、ローカル変数や引数に対する `define_singleton_method` を報告しなくなります。
+
+```yaml
+DynamicMethods/DefineMethod:
+  AllowSingletonMethodOnLocal: true
+```
+
+初期値は無効です。
+アプリのコードで同じ呼び出しをすると、検索で見つからないメソッドが増えるからです。
+アプリのコードでは報告し、テストでは黙らせたいときは、代わりにテストのディレクトリを外します。
+
+```yaml
+DynamicMethods/DefineMethod:
+  Exclude:
+    - "spec/**/*"
+    - "test/**/*"
+```
+
+### Hash を引く `method_missing`
+
+属性を Hash から `method_missing` で返すクラスは、引いている Hash の名前とともに報告されます。
+
+```ruby
+class Attributes
+  def initialize(**values) = @values = values
+
+  def method_missing(name, *) = @values.fetch(name)
+
+  def respond_to_missing?(name, include_private = false) = @values.key?(name) || super
+end
+```
+
+```text
+attributes.rb:4:7: C: DynamicMethods/MethodMissing: Define the methods method_missing answers with def, so a search for their names finds them. It looks the name up in @values: when its keys are known, list them with Struct, Data.define, or attr_reader.
+```
+
+キーが決まっているなら、`Data.define(:name, :email)` や `attr_reader :name, :email` で、それぞれに検索で見つかる名前を付けられます。
+cop はこれを書き直しません。
+キーを知っているのは、Hash に値を入れるコードだけだからです。
+
+### 直らない警告にも付く `[Unsafe Correctable]`
+
+`rubocop --format offenses` は、`DynamicMethods/DefineMethod` と `DynamicMethods/StringEval` の横に `[Unsafe Correctable]` と出します。
+`Not autocorrected:` で終わる警告も、その cop の数に含まれます。
+この formatter は、警告ごとではなく cop ごとに印を付けるからです。
+標準の formatter は、`rubocop -A` で直る警告だけに `[Correctable]` を付け、最後の行でその数を数えます。
+
+```text
+1 file inspected, 2 offenses detected, 1 offense autocorrectable
+```
+
+## 対象にしないもの
+
+`attribute`、`enum`、`scope`、`alias_attribute`、`has_many`、`store_accessor` といった Rails のマクロもメソッドを定義しますが、報告しません。
+どれもクラスの中の宣言でメソッドの名前を書き、Rails はその名前から作るメソッド名を決まりとして説明しています。
+たとえば `enum :state, { paid: 1 }` は `paid?` と `paid!` を作るので、`paid` で検索すればその行が見つかります。
+こうしたマクロは def に置き換えられません。
+型の変換やクエリ作りなど、メソッドを定義する以上のことをするからです。
+報告すると、ほとんどのモデルで正しいコードに警告が並び、読み手が cop を無視するようになります。
+
 ## 書き直しの確かめ方
 
 `test/hegel/rewrite_test.rb` は hegeltest でクラスを作り、cop で直し、元のクラスと直したクラスを両方読み込みます。
