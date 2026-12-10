@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    rubocop-dynamic_methods (0.1.0)
+    rubocop-dynamic_methods (0.2.0)
       lint_roller (~> 1.1)
       rubocop (>= 1.72.0, < 2)
 
