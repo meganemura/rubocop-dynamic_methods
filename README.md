@@ -226,4 +226,6 @@ A report would name code that is right as it is in nearly every model, and teach
 
 MIT. See [LICENSE](LICENSE).
 
+---
+
 [Japanese](README.ja.md)
