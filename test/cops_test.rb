@@ -560,6 +560,8 @@ class CopsTest < Minitest::Test
   def test_method_missing_does_not_hint_about_a_replaced_name
     [
       "name = :fixed; @values[name]",
+      "combine(name = :fixed, @values[name])",
+      "name = :fixed; wrap(@values[name])",
       "name &&= :fixed; @values[name]",
       "name = :fixed; name = name.to_s; @values.fetch(name)",
       "name, other = [:fixed, 0]; @values[name]",
@@ -570,6 +572,7 @@ class CopsTest < Minitest::Test
     end
     [
       "@values[name]; name = :fixed",
+      "combine(@values[name], name = :fixed)",
       "name = @values[name]",
       "name, other = @values[name]",
       "name ||= :fixed; @values[name]",

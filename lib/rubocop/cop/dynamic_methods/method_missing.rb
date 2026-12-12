@@ -66,10 +66,11 @@ module RuboCop
         def replaced_before?(call, definition, name)
           child = call
           call.each_ancestor do |scope|
-            break if scope.equal?(definition)
+            return false if scope.equal?(definition)
 
             scope.each_child_node do |earlier|
-              break if earlier.equal?(child)
+              # Stop at this child, returning the receiver as each_child_node does.
+              break scope if earlier.equal?(child)
               next if scope.if_type? && !earlier.equal?(scope.condition)
               next if scope.type == :case && earlier.type == :when
               next if scope.type == :masgn && earlier.type == :mlhs
