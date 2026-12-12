@@ -195,7 +195,7 @@ module RuboCop
 
         names = scope.arguments.each_descendant(:arg, :optarg, :restarg, :kwarg, :kwoptarg, :kwrestarg, :blockarg).map(&:name)
         scope.each_ancestor do |ancestor|
-          if BLOCKS.include?(ancestor.type) && ancestor.respond_to?(:arguments)
+          if BLOCKS.include?(ancestor.type)
             names.concat(ancestor.arguments.each_descendant(:arg, :optarg, :restarg, :kwarg, :kwoptarg, :kwrestarg, :blockarg).map(&:name))
             names.concat(assigned_locals(ancestor.body, except: scope))
           elsif %i[def defs].include?(ancestor.type)
@@ -355,9 +355,12 @@ module RuboCop
       # follow one another stay together. Pieces are [text, whether it defines].
       #: (Array[[String, bool]] pieces, String indent) -> String
       def join_pieces(pieces, indent)
-        # Steep reads a destructured element of `each_cons` as possibly nil.
-        rest = pieces.each_cons(2).map { |(_, a), (b_text, b)| (a || b ? "\n\n" : "\n") + indent + b_text } # steep:ignore ArgumentTypeMismatch
-        pieces.first.first + rest.join
+        rest = pieces.each_cons(2).map do |pair|
+          _, previous_def = pair.fetch(0)
+          text, current_def = pair.fetch(1)
+          (previous_def || current_def ? "\n\n" : "\n") + indent + text
+        end
+        pieces.fetch(0).first + rest.join
       end
 
       # A statement of the loop that defines nothing, such as `alias_method` or
@@ -455,7 +458,7 @@ module RuboCop
           value = run[node.children.first]&.object
           value.to_sym if value.is_a?(String) || value.is_a?(Symbol)
         when :dsym, :dstr
-          return if node.respond_to?(:heredoc?) && node.heredoc?
+          return if node.is_a?(RuboCop::AST::StrNode) && node.heredoc?
           return unless node.each_descendant(:lvar).any? { run.key?(_1.children.first) }
 
           name_of(node, run).to_sym
@@ -755,7 +758,7 @@ module RuboCop
       #: (AST::Node node) -> void
       def check_moved_node(node)
         raise Refusal, "the block reads `__LINE__`, which the rewrite moves" if node.int_type? && node.source == "__LINE__"
-        if %i[str dstr xstr dsym].include?(node.type) && (node.respond_to?(:heredoc?) && node.heredoc? || node.multiline?)
+        if %i[str dstr xstr dsym].include?(node.type) && (node.is_a?(RuboCop::AST::StrNode) && node.heredoc? || node.multiline?)
           raise Refusal, "the block holds a string that spans lines, which moving the code would change"
         end
       end
@@ -987,14 +990,17 @@ module RuboCop
       #: (AST::Node node) -> Parser::Source::Range
       def full_range(node)
         finish = node.source_range.end_pos
+        first_body = nil #: Integer?
         node.each_node(:str, :dstr, :xstr) do |string|
-          next unless string.respond_to?(:heredoc?) && string.heredoc?
+          next unless string.is_a?(RuboCop::AST::StrNode) && string.heredoc?
 
+          start = string.loc.heredoc_body.begin_pos
+          first_body = start if first_body.nil? || start < first_body
           finish = [finish, string.loc.heredoc_end.end_pos].max
         end
-        if finish > node.source_range.end_pos
-          gap = buffer_source[node.source_range.end_pos...node.each_node(:str, :dstr, :xstr).select { _1.respond_to?(:heredoc?) && _1.heredoc? }.map { _1.loc.heredoc_body.begin_pos }.min] #: String
-          raise Refusal, "code follows the heredoc's opening line" unless gap.match?(/\A[ \t]*\n\z/)
+        if first_body && finish > node.source_range.end_pos
+          gap = buffer_source[node.source_range.end_pos...first_body]
+          raise Refusal, "code follows the heredoc's opening line" unless gap&.match?(/\A[ \t]*\n\z/)
         end
         node.source_range.with(end_pos: finish)
       end

@@ -345,6 +345,8 @@ class CopsTest < Minitest::Test
   end
 
   REFUSALS = {
+    "class A\n  define_method(:f) { [<<~A, <<~B] }\n    a\n  A\n    b\n  B\nend\n" =>
+      "the block holds a string that spans lines, which moving the code would change",
     "class A\n  define_method(:a, instance_method())\nend\n" =>
       "the body is `instance_method()`, not a block",
     "define_method(:a) { 1 }\n" =>

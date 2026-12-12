@@ -119,6 +119,10 @@ module RuboCop
       def key: () -> Node
       def value_omission?: () -> bool
       def pairs: () -> Array[Node]
+    end
+
+    # DstrNode also inherits this method. A dynamic symbol does not.
+    class StrNode < Node
       def heredoc?: () -> bool
     end
 
