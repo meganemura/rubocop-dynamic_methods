@@ -39,6 +39,12 @@ module RuboCop
         # : (AST::Node node) -> String?
         def looked_up_hash: (AST::Node node) -> String?
 
+        # Look at earlier siblings on the way to the lookup. A modifier
+        # condition runs first even though it is written last, and the
+        # targets of a parallel assignment are written after its values.
+        # : (AST::Node call, AST::Node definition, Symbol name) -> bool
+        def replaced_before?: (AST::Node call, AST::Node definition, Symbol name) -> bool
+
         # A block can shadow the method parameter in its body, but its
         # arguments are not in scope yet in the call that takes the block.
         # : (AST::Node call, AST::Node definition, Symbol name) -> bool

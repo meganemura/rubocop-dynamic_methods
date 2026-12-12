@@ -54,9 +54,40 @@ module RuboCop
             next unless LOOKUPS.include?(call.method_name) && receiver&.ivar_type?
             next unless names_param?(call.first_argument, name)
 
-            return receiver.source if sees_param?(call, node, name)
+            return receiver.source if sees_param?(call, node, name) && !replaced_before?(call, node, name)
           end
           nil
+        end
+
+        # Look at earlier siblings on the way to the lookup. A modifier
+        # condition runs first even though it is written last, and the
+        # targets of a parallel assignment are written after its values.
+        #: (AST::Node call, AST::Node definition, Symbol name) -> bool
+        def replaced_before?(call, definition, name)
+          child = call
+          call.each_ancestor do |scope|
+            break if scope.equal?(definition)
+
+            scope.each_child_node do |earlier|
+              break if earlier.equal?(child)
+              next if scope.if_type? && !earlier.equal?(scope.condition)
+              next if scope.type == :case && earlier.type == :when
+              next if scope.type == :masgn && earlier.type == :mlhs
+
+              earlier.each_node(:lvasgn) do |write|
+                next unless write.children.first == name && sees_param?(write, definition, name)
+                # The name arrives as a Symbol, so ||= keeps it and &&=
+                # uses the right hand side of the enclosing assignment.
+                parent = write.parent
+                next if parent&.type == :or_asgn
+
+                value = parent && parent.type == :and_asgn ? parent.children.last : write.expression
+                return true unless names_param?(value, name)
+              end
+            end
+            child = scope
+          end
+          false
         end
 
         # A block can shadow the method parameter in its body, but its
@@ -88,6 +119,7 @@ module RuboCop
         def names_param?(node, name)
           return false unless node
           return node.children.first == name if node.lvar_type?
+          return names_param?(node.children.first, name) if node.begin_type? && node.children.one?
 
           block = %i[block numblock itblock].include?(node.type)
           call = block ? node.send_node : node

@@ -8,6 +8,27 @@ require "hegel"
 class MethodMissingTest < Minitest::Test
   include Hegel::Syntax::Methods
 
+  def test_the_hash_hint_survives_only_assignments_that_keep_the_name
+    Hegel.test(test_cases: 50, seed: 23) do |tc|
+      writes = tc.draw(arrays(sampled_from(["name = :fixed", "name = name.to_s", "name = name.to_sym",
+                                            "[:x].each { |name| name = :fixed }"]), max_size: 5))
+      source = <<~RUBY
+        def method_missing(name, *)
+          #{writes.join("; ")}
+          @fields[name]
+          name = :fixed
+        end
+      RUBY
+      record = Class.new { class_eval(source) }.new
+      keys = []
+      record.instance_variable_set(:@fields, Hash.new { |_hash, key| keys << key.to_s })
+      record.order_id
+      record.line_id
+      message = CopRunner.run(source).offenses.fetch(0).message
+      assert_equal keys == %w[order_id line_id], message.include?("@fields"), source
+    end
+  end
+
   def test_the_hash_hint_follows_the_name_ruby_uses
     Hegel.test(test_cases: 50, seed: 17) do |tc|
       param = tc.draw(sampled_from(%w[name key field]))

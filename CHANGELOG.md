@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `MethodMissing` skips the Hash hint after a reassignment such as `name = :fixed`. A conversion such as `name = name.to_s` keeps the hint.
+
 - `MethodMissing` names the Hash when `sub` or `gsub` converts the method name to a key. It skips lookups that use a nested method's parameter or a block parameter of the same name.
 
 - The gem declares the RuboCop, parser and lint_roller type names used by its RBS so a consumer can load the signatures without development stubs.

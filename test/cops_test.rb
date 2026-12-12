@@ -557,6 +557,33 @@ class CopsTest < Minitest::Test
     end
   end
 
+  def test_method_missing_does_not_hint_about_a_replaced_name
+    [
+      "name = :fixed; @values[name]",
+      "name &&= :fixed; @values[name]",
+      "name = :fixed; name = name.to_s; @values.fetch(name)",
+      "name, other = [:fixed, 0]; @values[name]",
+      "[:fixed].each { |key| name = key }; @values[name]",
+      "@values[name] if (name = :fixed)"
+    ].each do |body|
+      assert_equal ["2: #{MISSING}"], messages("class A\n  def method_missing(name, *); #{body}; end\nend\n"), body
+    end
+    [
+      "@values[name]; name = :fixed",
+      "name = @values[name]",
+      "name, other = @values[name]",
+      "name ||= :fixed; @values[name]",
+      "name = name.to_s; @values[name]",
+      "name = (name.to_s); @values[name]",
+      "name &&= name.to_s; @values[name]",
+      "case name; when :x; name = :fixed; else; @values[name]; end",
+      "[:x].each { |name| name = :fixed }; @values[name]",
+      "if name == :x; name = :fixed; else; @values[name]; end"
+    ].each do |body|
+      assert_includes messages("class A\n  def method_missing(name, *); #{body}; end\nend\n").first, "in `@values`", body
+    end
+  end
+
   def test_method_missing_follows_the_parameter_only_in_its_own_scope
     [
       '@values[name.to_s.gsub(/_./)]',
