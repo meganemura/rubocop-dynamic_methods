@@ -46,7 +46,7 @@ jobs:
       - name: Validate the shipped signatures without development stubs
         run: bundle exec rbs -r rubocop-dynamic_methods validate
       - name: Check the types
-        run: bundle exec steep check
+        run: bundle exec steep check --severity-level=hint
       # A file Steep cannot type check at all gets no diagnostic, so `steep
       # check` passes (soutaro/steep#2356). `steep stats` marks that file
       # as error.
@@ -93,4 +93,4 @@ jobs:
           SCARP_RBS_DIR="$(bundle info rbs --path)"
           SCARP_GEM_PATH="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
           export SCARP_RBS_DIR SCARP_GEM_PATH
-          scarp check
+          scarp check --severity-level=hint

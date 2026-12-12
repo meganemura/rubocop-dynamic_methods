@@ -86,14 +86,19 @@ module RuboCop
         #: (AST::Node dstr) -> Array[String]?
         def pattern_names(dstr)
           holes = {} #: Hash[String, String]
+          # @type var flat: ^(AST::Node) -> String
           flat = lambda do |node|
             node.children.map do |part|
-              next part.value if part.str_type?
-              next flat.call(part) if part.dstr_type?
-
-              # `#@name` interpolates a variable without braces.
-              holes["zq#{holes.size}zq"] = part.begin_type? ? part.source : "##{part.source}"
-              "zq#{holes.size - 1}zq"
+              if part.str_type?
+                part.value
+              elsif part.dstr_type?
+                flat.call(part)
+              else
+                # `#@name` interpolates a variable without braces.
+                key = "zq#{holes.size}zq"
+                holes[key] = part.begin_type? ? part.source : "##{part.source}"
+                key
+              end
             end.join
           end
           names = defined_names(flat.call(dstr))

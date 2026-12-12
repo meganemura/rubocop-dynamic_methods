@@ -16,9 +16,8 @@ module RuboCop
       #   # What each loop variable holds during one run of a loop.
       #   type run = Hash[Symbol, Value]
 
-      # sig/rewrite.rbs declares it as a class, which rbs-inline cannot write.
-      # @rbs skip
-      Refusal = Class.new(StandardError)
+      class Refusal < StandardError
+      end
 
       # The texts that replace ranges of the file, as [range, text] pairs, and
       # the names they define.
@@ -370,6 +369,7 @@ module RuboCop
       #: (AST::Node statement, run run, moved: Integer, loop: AST::Node) -> String
       def copy(statement, run, moved:, loop:)
         edits = [] #: Array[edit]
+        # @type var walk: ^(Object?) -> void
         walk = lambda do |node|
           next unless node.is_a?(RuboCop::AST::Node)
 
@@ -638,6 +638,7 @@ module RuboCop
       #: (AST::Node? body, except: AST::Node) -> Array[Symbol]
       def assigned_locals(body, except:)
         names = [] #: Array[Symbol]
+        # @type var walk: ^(Object?) -> void
         walk = lambda do |node|
           next unless node.is_a?(RuboCop::AST::Node)
           next if node.equal?(except)
@@ -966,11 +967,14 @@ module RuboCop
 
         first, *rest = text.split("\n", -1)
         rest = rest.map do |line|
-          next line if line.strip.empty?
-          # A statement left of its loop moves right, which no slice can do.
-          raise Refusal, "the definition is not indented under the loop" if moved.negative? || !line.start_with?(" " * moved)
+          if line.strip.empty?
+            line
+          else
+            # A statement left of its loop moves right, which no slice can do.
+            raise Refusal, "the definition is not indented under the loop" if moved.negative? || !line.start_with?(" " * moved)
 
-          line[moved..]
+            line[moved..]
+          end
         end
         [first, *rest].join("\n")
       end

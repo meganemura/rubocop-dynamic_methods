@@ -230,6 +230,29 @@ class CopsTest < Minitest::Test
     assert_equal "class Config\n  def self.load(path)\n    new(path)\n  end\nend\n", CopRunner.run(source).source
   end
 
+  def test_unrolling_a_loop_preserves_blank_lines_in_the_method
+    source = <<~'RUBY'
+      class Items
+        [:name].each do |key|
+          define_method(key) do
+            value = fetch(key)
+
+            value.to_s
+          end
+        end
+      end
+    RUBY
+    assert_equal <<~'RUBY', CopRunner.run(source).source
+      class Items
+        def name
+          value = fetch(:name)
+
+          value.to_s
+        end
+      end
+    RUBY
+  end
+
   def test_a_loop_that_also_calls_alias_method_and_private_is_unrolled
     source = <<~'RUBY'
       class Matchers
@@ -514,6 +537,8 @@ class CopsTest < Minitest::Test
   # A string eval that is not rewritten says what it evaluates, since most
   # such code defines no method in sight.
   STRING_LEADS = {
+    "class A\n  eval \"def \#{prefix}_\" \"\#@name; end\"\nend\n" =>
+      "`eval` evaluates a string that defines methods named `\#{prefix}_\#@name`; write them with `def`, so a search finds them.",
     "class A\n  class_eval \"\"\nend\n" =>
       "`class_eval` evaluates a string that holds no def; run the code without a string, so a reader can search it.",
     "class A\n  instance_eval \"def a; end\"\nend\n" =>

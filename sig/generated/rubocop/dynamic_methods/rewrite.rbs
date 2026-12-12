@@ -14,6 +14,9 @@ module RuboCop
       # What each loop variable holds during one run of a loop.
       type run = Hash[Symbol, Value]
 
+      class Refusal < StandardError
+      end
+
       # The texts that replace ranges of the file, as [range, text] pairs, and
       # the names they define.
       class Plan < Data
