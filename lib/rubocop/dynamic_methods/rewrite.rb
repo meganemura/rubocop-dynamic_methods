@@ -224,11 +224,13 @@ module RuboCop
             end
 
             moved = statement.loc.column - loop.loc.column
-            next [copy(statement, run, moved:, loop:), false] unless self.class.statement?(statement) #: [String, bool]
-
-            text, defined = write(statement, run, outer, moved:, scope_body:, loop:)
-            names.concat(defined)
-            [text, true] #: [String, bool]
+            if self.class.statement?(statement)
+              text, defined = write(statement, run, outer, moved:, scope_body:, loop:)
+              names.concat(defined)
+              [text, true] #: [String, bool]
+            else
+              [copy(statement, run, moved:, loop:), false] #: [String, bool]
+            end
           end
         end
         notes = loose_comments(loop, statements).map { "#{_1}\n#{indent}" }.join
@@ -280,11 +282,13 @@ module RuboCop
           pieces = statements_of(macro.body).map do |statement|
             moved = statement.loc.column - call.loc.column
             raise Refusal, "the method `#{name}` is not indented under its callers" unless moved.positive?
-            next [copy(statement, run, moved:, loop: macro), false] unless self.class.statement?(statement) #: [String, bool]
-
-            text, defined = write(statement, run, run.keys, moved:, scope_body:, loop: macro, anchor: call)
-            names.concat(defined)
-            [text, true] #: [String, bool]
+            if self.class.statement?(statement)
+              text, defined = write(statement, run, run.keys, moved:, scope_body:, loop: macro, anchor: call)
+              names.concat(defined)
+              [text, true] #: [String, bool]
+            else
+              [copy(statement, run, moved:, loop: macro), false] #: [String, bool]
+            end
           end
           [full_range(call), join_pieces(pieces, " " * call.loc.column)] #: edit
         end
