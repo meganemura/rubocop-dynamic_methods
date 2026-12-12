@@ -45,10 +45,11 @@ module RuboCop
         #: (AST::Node node) -> String?
         def looked_up_hash(node)
           param = node.arguments.first
-          return unless param&.arg_type? && node.body
+          body = node.body
+          return unless param&.arg_type? && body
 
           name = param.name
-          node.body.each_node(:send, :csend).each do |call|
+          body.each_node(:send, :csend).each do |call|
             receiver = call.receiver
             next unless LOOKUPS.include?(call.method_name) && receiver&.ivar_type?
             return receiver.source if names_param?(call.first_argument, name)

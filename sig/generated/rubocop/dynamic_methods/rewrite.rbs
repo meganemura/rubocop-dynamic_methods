@@ -126,8 +126,8 @@ module RuboCop
       # : (AST::Node node) -> bool?
       def scope?: (AST::Node node) -> bool?
 
-      # : (AST::Node? node, Array[Symbol] names) -> bool?
-      def core_constant?: (AST::Node? node, Array[Symbol] names) -> bool?
+      # : (AST::Node? node, Array[Symbol] names) -> bool
+      def core_constant?: (AST::Node? node, Array[Symbol] names) -> bool
 
       # Locals a block can read from the code around it, up to the nearest
       # def, class, or module, which starts a scope of its own.
@@ -308,8 +308,8 @@ module RuboCop
       # The file's `# frozen_string_literal:` comment does not reach code a
       # string eval compiles, so a string literal there is frozen or not by
       # its own comment. Moved into the file, it would take the file's.
-      # : (AST::ProcessedSource parsed) -> void
-      def check_string_literals: (AST::ProcessedSource parsed) -> void
+      # : (AST::ProcessedSource parsed, AST::Node ast) -> void
+      def check_string_literals: (AST::ProcessedSource parsed, AST::Node ast) -> void
 
       # true, false, or nil when the source has no magic comment.
       # : (AST::ProcessedSource processed_source) -> bool?

@@ -128,7 +128,10 @@ module RuboCop
       def enclosing(node)
         parent = node.parent
         raise Refusal, NOT_IN_BODY if parent.nil?
-        return [parent.parent, parent] if parent.begin_type? && parent.parent
+        if parent.begin_type?
+          container = parent.parent
+          return [container, parent] if container
+        end
 
         [parent, node]
       end
@@ -137,7 +140,7 @@ module RuboCop
       # what the define_method did. The condition itself is not a branch.
       #: (AST::Node container, AST::Node body) -> [AST::Node, AST::Node]
       def lift(container, body)
-        while container&.if_type? && !container.condition.equal?(body)
+        while container.if_type? && !container.condition.equal?(body)
           if container.each_node(:send).any? { _1.receiver.nil? && !_1.arguments? && VISIBILITY.include?(_1.method_name) }
             raise Refusal, "the `if` around it calls a bare visibility method"
           end
@@ -176,9 +179,12 @@ module RuboCop
         end
       end
 
-      #: (AST::Node? node, Array[Symbol] names) -> bool?
+      #: (AST::Node? node, Array[Symbol] names) -> bool
       def core_constant?(node, names)
-        node&.const_type? && (node.namespace.nil? || node.namespace.cbase_type?) && names.include?(node.short_name)
+        return false unless node&.const_type?
+
+        namespace = node.namespace
+        (namespace.nil? || namespace.cbase_type?) && names.include?(node.short_name)
       end
 
       # Locals a block can read from the code around it, up to the nearest
@@ -212,7 +218,7 @@ module RuboCop
 
         scope_body = scope_body(scope, loop)
         runs = runs_of(loop, scope_body)
-        statements = loop.body.begin_type? ? loop.body.children : [loop.body]
+        statements = statements_of(loop.body)
 
         outer = assigned_locals(scope_body, except: loop) | loop.arguments.children.map(&:name) | visible_locals(scope)
         indent = " " * loop.loc.column
@@ -267,10 +273,12 @@ module RuboCop
       def plan_macro(macro)
         name = macro.method_name
         reason = inside_method(macro)
-        holder = macro.parent&.begin_type? ? macro.parent.parent : macro.parent
-        singleton = !!(holder&.sclass_type? && holder.children.first.self_type?)
+        holder = macro.parent
+        holder = holder.parent if holder&.begin_type?
+        raise Refusal, reason unless holder
+        singleton = !!(holder.sclass_type? && holder.children.first.self_type?)
         scope = singleton ? enclosing(holder).first : holder
-        raise Refusal, reason unless (macro.defs_type? ? macro.receiver&.self_type? : singleton) && %i[class module].include?(scope&.type)
+        raise Refusal, reason unless (macro.defs_type? ? macro.receiver&.self_type? : singleton) && %i[class module].include?(scope.type)
 
         scope_body = scope_body(scope, macro)
         calls = macro_calls(macro, scope_body)
@@ -435,7 +443,7 @@ module RuboCop
         return true if send.equal?(statement)
 
         parent = send.parent
-        parent.equal?(statement) && parent.if_type? && !send.equal?(parent.condition)
+        parent.equal?(statement) && statement.if_type? && !send.equal?(statement.condition)
       end
 
       # The Symbol a name argument comes to, when it is built from the loop
@@ -726,11 +734,12 @@ module RuboCop
       def loop_read(node, value)
         holder = node.parent
         raise Refusal, "the block asks `defined?` of the loop variable" if holder&.defined_type?
-        if holder&.begin_type? && holder.children.size == 1 && holder.parent&.dsym_type? &&
-           holder.parent.source.start_with?(':"') && value.object.to_s.match?(/\A[\w?!= .-]*\z/)
+        container = holder&.parent
+        if holder&.begin_type? && holder.children.size == 1 && container&.dsym_type? &&
+           container.source.start_with?(':"') && value.object.to_s.match?(/\A[\w?!= .-]*\z/)
           return [holder.source_range, value.object.to_s]
         end
-        return [node.source_range, value.code] if holder&.begin_type? && holder.parent&.dstr_type?
+        return [node.source_range, value.code] if holder&.begin_type? && container&.dstr_type?
         # `{ v: }` names the local and the key at once.
         return [holder.source_range, "#{holder.key.value}: #{value.code}"] if holder&.pair_type? && holder.value_omission?
         if value.object.is_a?(String) && !@frozen_strings
@@ -859,23 +868,24 @@ module RuboCop
       #: (String code) -> Array[String]
       def defs_in(code)
         parsed = RuboCop::ProcessedSource.new(code, @ruby_version, "(eval)")
-        raise Refusal, "the string is not valid Ruby on its own" unless parsed.valid_syntax? && parsed.ast
+        ast = parsed.ast
+        raise Refusal, "the string is not valid Ruby on its own" unless parsed.valid_syntax? && ast
 
-        top = parsed.ast.begin_type? ? parsed.ast.children : [parsed.ast]
+        top = statements_of(ast)
         raise Refusal, "the string does more than define methods" unless top.all? { %i[def defs].include?(_1.type) }
 
-        check_string_literals(parsed)
+        check_string_literals(parsed, ast)
         top.map { _1.defs_type? ? "self.#{_1.method_name}" : _1.method_name.to_s }
       end
 
       # The file's `# frozen_string_literal:` comment does not reach code a
       # string eval compiles, so a string literal there is frozen or not by
       # its own comment. Moved into the file, it would take the file's.
-      #: (AST::ProcessedSource parsed) -> void
-      def check_string_literals(parsed)
+      #: (AST::ProcessedSource parsed, AST::Node ast) -> void
+      def check_string_literals(parsed, ast)
         return if self.class.frozen_setting(parsed) == self.class.frozen_setting(@source)
 
-        literal = parsed.ast.each_node(:str, :dstr).find do |node|
+        literal = ast.each_node(:str, :dstr).find do |node|
           next false if %i[dstr dsym xstr regexp].include?(node.parent&.type)
 
           node.str_type? || node.children.all?(&:str_type?)

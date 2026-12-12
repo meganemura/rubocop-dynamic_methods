@@ -341,6 +341,8 @@ class CopsTest < Minitest::Test
   end
 
   REFUSALS = {
+    "define_method(:a) { 1 }\n" =>
+      "it is not called directly in a class or module body, or a block that opens one",
     "class A\n  x = 1\n  define_method(:a) { x }\nend\n" =>
       "the block shares the local `x` with the code around it",
     "class A\n  define_method(:a, instance_method(:b))\nend\n" =>
@@ -504,6 +506,8 @@ class CopsTest < Minitest::Test
   # A string eval that is not rewritten says what it evaluates, since most
   # such code defines no method in sight.
   STRING_LEADS = {
+    "class A\n  class_eval \"\"\nend\n" =>
+      "`class_eval` evaluates a string that holds no def; run the code without a string, so a reader can search it.",
     "class A\n  instance_eval \"def a; end\"\nend\n" =>
       "`instance_eval` evaluates a string that defines `a`; define it with `def`, so a search finds it.",
     "class A\n  class_eval \"attr_reader :a\"\nend\n" =>
@@ -534,6 +538,7 @@ def test_a_method_missing_that_looks_its_name_up_in_a_hash_names_the_hash
   hint = "Define the methods `method_missing` answers with `def`, so a search for their names finds them. " \
          "It looks the name up in `@values`: when its keys are known, list them with `Struct`, `Data.define`, or `attr_reader`."
   {
+    "def method_missing(name, *); end" => CopsTest::MISSING,
     "def method_missing(name, *) = @values.fetch(name)" => hint,
     "def method_missing(name, *args)\n    @values.key?(name) ? @values[name.to_sym] : super\n  end" => hint,
     "def method_missing(name, *) = @values.dig(name.to_s, :value)" => hint,

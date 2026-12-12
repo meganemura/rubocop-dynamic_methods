@@ -7,8 +7,9 @@
 # calls (SendNode#method_name, BlockNode#send_node, and the rest), because
 # the code reads a node's type before it calls them.
 #
-# A send can lack a receiver or a literal block independently. Other child
-# accessors such as `body` still assume the caller checked the node's shape.
+# A send can lack a receiver or a literal block independently. An empty file
+# has no AST, a root no parent, an empty class no body and an unqualified
+# constant no namespace.
 
 module Parser
   module Source
@@ -47,7 +48,7 @@ module RuboCop
       def single_line?: () -> bool
       def multiline?: () -> bool
 
-      def parent: () -> Node
+      def parent: () -> Node?
       def each_node: (*Symbol) { (Node) -> void } -> self
                    | (*Symbol) -> Enumerator[Node, self]
       def each_descendant: (*Symbol) { (Node) -> void } -> self
@@ -97,13 +98,13 @@ module RuboCop
       def block_node: () -> Node?
       def lambda_or_proc?: () -> bool
       def send_node: () -> Node
-      def body: () -> Node
+      def body: () -> Node?
 
       # IfNode.
       def condition: () -> Node
 
       # ConstNode and CasgnNode.
-      def namespace: () -> Node
+      def namespace: () -> Node?
       def short_name: () -> Symbol
       def name: () -> Symbol
       def expression: () -> Node
@@ -123,7 +124,7 @@ module RuboCop
     class ProcessedSource
       def initialize: (String source, Float ruby_version, ?String? path) -> void
       def valid_syntax?: () -> bool
-      def ast: () -> Node
+      def ast: () -> Node?
       def comments: () -> Array[Parser::Source::Comment]
       def tokens: () -> Array[Token]
       def buffer: () -> Parser::Source::Buffer
