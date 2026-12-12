@@ -28,11 +28,12 @@ module RuboCop
         #: (AST::Node node) -> void
         def on_send(node)
           return unless RuboCop::DynamicMethods::Rewrite.implicit?(node)
-          return unless node.arguments?
+          first = node.first_argument
+          return unless first
 
           message = case node.method_name
                     when :delegate then delegate(node)
-                    when :delegate_missing_to then missing(node)
+                    when :delegate_missing_to then missing(first)
                     when :def_delegator, :def_instance_delegator then delegator(node)
                     else delegators(node)
                     end
@@ -44,7 +45,8 @@ module RuboCop
         # `delegate :a, :b, to: :x, prefix: true` defines `x_a` and `x_b`.
         #: (AST::Node node) -> String?
         def delegate(node)
-          options = node.last_argument if node.last_argument.hash_type?
+          last = node.last_argument
+          options = last if last&.hash_type?
           target = option(options, :to)
           return unless target
 
@@ -58,9 +60,9 @@ module RuboCop
           report(node.method_name, names, literal(target))
         end
 
-        #: (AST::Node node) -> String
-        def missing(node)
-          "`delegate_missing_to` answers every method that `#{node.first_argument.source.delete_prefix(":")}` answers, " \
+        #: (AST::Node target) -> String
+        def missing(target)
+          "`delegate_missing_to` answers every method that `#{target.source.delete_prefix(":")}` answers, " \
             "through `method_missing`, so no search finds them. Define the ones callers use with `def`."
         end
 

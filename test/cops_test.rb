@@ -25,6 +25,10 @@ class CopsTest < Minitest::Test
     assert_empty messages("class A\n  define_method\nend\n")
   end
 
+  def test_an_eval_without_an_argument_is_not_a_string_eval
+    assert_empty messages("class A\n  class_eval()\n  module_eval()\n  instance_eval()\nend\n")
+  end
+
   def test_a_loop_over_a_frozen_constant_becomes_one_def_per_value
     source = <<~'RUBY'
       # frozen_string_literal: true
@@ -341,6 +345,8 @@ class CopsTest < Minitest::Test
   end
 
   REFUSALS = {
+    "class A\n  define_method(:a, instance_method())\nend\n" =>
+      "the body is `instance_method()`, not a block",
     "define_method(:a) { 1 }\n" =>
       "it is not called directly in a class or module body, or a block that opens one",
     "class A\n  x = 1\n  define_method(:a) { x }\nend\n" =>

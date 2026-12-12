@@ -41,7 +41,8 @@ module RuboCop
         #: (AST::Node node) -> void
         def on_send(node)
           # `instance_eval(&block)` runs a block, whose defs a search finds.
-          return if node.block_node || !node.arguments? || node.first_argument.block_pass_type?
+          argument = node.first_argument
+          return if node.block_node || !argument || argument.block_pass_type?
           return if node.method?(:eval) && !node.receiver.nil?
           return if node.receiver.nil? && own_method?(node)
 
@@ -61,6 +62,8 @@ module RuboCop
           receiver = node.receiver
           callee = "`#{receiver ? "#{receiver.source}." : ""}#{node.method_name}`"
           code = node.first_argument
+          return super unless code
+
           case code.type
           when :str
             names = defined_names(code.value)

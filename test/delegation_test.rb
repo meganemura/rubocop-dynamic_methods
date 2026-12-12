@@ -44,6 +44,10 @@ class DelegationTest < Minitest::Test
     assert_empty messages("class A\n  user.delegate :name\n  delegate :name\nend\n")
   end
 
+  def test_calls_without_arguments_have_no_target
+    assert_empty messages("class A\n  delegate()\n  delegate_missing_to()\nend\n")
+  end
+
   def test_it_is_disabled_by_default
     defaults = YAML.load_file(File.expand_path("../config/default.yml", __dir__))
     assert_equal false, defaults.dig("DynamicMethods/Delegation", "Enabled")

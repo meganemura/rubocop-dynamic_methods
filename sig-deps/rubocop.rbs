@@ -93,8 +93,8 @@ module RuboCop
       # An Array of nodes for a call, an ArgsNode for a block or a def.
       def arguments: () -> untyped
       def receiver: () -> Node?
-      def first_argument: () -> Node
-      def last_argument: () -> Node
+      def first_argument: () -> Node?
+      def last_argument: () -> Node?
       def block_node: () -> Node?
       def lambda_or_proc?: () -> bool
       def send_node: () -> Node
@@ -107,11 +107,12 @@ module RuboCop
       def namespace: () -> Node?
       def short_name: () -> Symbol
       def name: () -> Symbol
-      def expression: () -> Node
+      # A target of multiple assignment has no expression of its own.
+      def expression: () -> Node?
 
       # ClassNode and ModuleNode.
       def identifier: () -> Node
-      def parent_class: () -> Node
+      def parent_class: () -> Node?
 
       # Literals, pairs, and hashes.
       def value: () -> untyped

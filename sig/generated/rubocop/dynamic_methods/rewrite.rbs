@@ -123,8 +123,8 @@ module RuboCop
       # define_method there define on the same module, with the same default
       # visibility and the same constant lookup. `included do` and
       # `class_methods do` are not here: what runs them is the library's.
-      # : (AST::Node node) -> bool?
-      def scope?: (AST::Node node) -> bool?
+      # : (AST::Node node) -> bool
+      def scope?: (AST::Node node) -> bool
 
       # : (AST::Node? node, Array[Symbol] names) -> bool
       def core_constant?: (AST::Node? node, Array[Symbol] names) -> bool

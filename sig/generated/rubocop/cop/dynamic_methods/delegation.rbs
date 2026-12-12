@@ -32,8 +32,8 @@ module RuboCop
         # : (AST::Node node) -> String?
         def delegate: (AST::Node node) -> String?
 
-        # : (AST::Node node) -> String
-        def missing: (AST::Node node) -> String
+        # : (AST::Node target) -> String
+        def missing: (AST::Node target) -> String
 
         # `def_delegator :@x, :a, :b` defines `b`, or `a` when no alias is given.
         # : (AST::Node node) -> String?

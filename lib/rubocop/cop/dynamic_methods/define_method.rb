@@ -93,14 +93,18 @@ module RuboCop
         # copied as it is, and a def would be a new method that calls it.
         #: (AST::Node node) -> String?
         def copied(node)
-          return unless node.send_type? && %i[instance_method method].include?(node.method_name) && node.first_argument
+          return unless node.send_type? && %i[instance_method method].include?(node.method_name)
+
+          argument = node.first_argument
+          return unless argument
+
           receiver = node.receiver
-          unless %i[sym str].include?(node.first_argument.type)
+          unless %i[sym str].include?(argument.type)
             owner = receiver ? " of `#{receiver.source.delete_prefix("::")}`" : ""
-            return "it copies a method#{owner} chosen by `#{node.first_argument.source}`, as it is"
+            return "it copies a method#{owner} chosen by `#{argument.source}`, as it is"
           end
 
-          name = node.first_argument.value.to_s
+          name = argument.value.to_s
           name = "#{receiver.source.delete_prefix("::")}#{node.method?(:instance_method) ? "#" : "."}#{name}" if receiver
           "it copies the method `#{name}` as it is, and a def would be a new method that calls it"
         end

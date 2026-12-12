@@ -165,7 +165,7 @@ module RuboCop
       # define_method there define on the same module, with the same default
       # visibility and the same constant lookup. `included do` and
       # `class_methods do` are not here: what runs them is the library's.
-      #: (AST::Node node) -> bool?
+      #: (AST::Node node) -> bool
       def scope?(node)
         return true if SCOPES.include?(node.type)
         return false unless BLOCKS.include?(node.type)
@@ -539,11 +539,12 @@ module RuboCop
         end
 
         value = sets.first.expression
-        if value&.send_type? && value.method?(:freeze) && !value.arguments?
+        raise Refusal, "`#{node.source}` has no assigned value" unless value
+        if value.send_type? && value.method?(:freeze) && !value.arguments?
           receiver = value.receiver
           return receiver if receiver && %i[array hash].include?(receiver.type)
         end
-        raise Refusal, "`#{node.source}` is set to `#{value&.source}`, which is not a literal list" unless %i[array hash].include?(value&.type)
+        raise Refusal, "`#{node.source}` is set to `#{value.source}`, which is not a literal list" unless %i[array hash].include?(value.type)
 
         check_untouched(node.short_name, sets.first, loop, scope_body)
         value
@@ -588,7 +589,8 @@ module RuboCop
             (node.type == :module || node.parent_class.nil? || core_constant?(node.parent_class, CORE_PARENTS)) &&
             statements_of(node.body).all? { inert?(_1) }
         when :casgn
-          node.namespace.nil? && !node.expression.nil? && literal_tree?(node.expression)
+          expression = node.expression
+          node.namespace.nil? && !expression.nil? && literal_tree?(expression)
         when :send
           self.class.implicit?(node) && (NAME_TAKERS + %i[private_constant public_constant]).include?(node.method_name) &&
             node.arguments.all? { %i[sym str].include?(_1.type) }
@@ -660,9 +662,10 @@ module RuboCop
         send = block.send_node
         raise Refusal, "the block uses numbered parameters" if block.numblock_type?
         raise Refusal, "the block uses `it`" if block.type == :itblock
-        raise Refusal, "`#{send.method_name}` takes more than a name and a block" unless send.arguments.size == 1
+        argument = send.first_argument
+        raise Refusal, "`#{send.method_name}` takes more than a name and a block" unless argument && send.arguments.size == 1
 
-        name = name_of(send.first_argument, run)
+        name = name_of(argument, run)
         prefix = send.method?(:define_singleton_method) ? "self." : ""
         check_name(name, prefix)
         params = block.arguments
@@ -768,7 +771,8 @@ module RuboCop
 
       #: (AST::Node send, run run, scope_body: AST::Node, anchor: AST::Node) -> [String, Array[String]]
       def write_string(send, run, scope_body:, anchor:)
-        unless (1..3).cover?(send.arguments.size) && %i[str dstr].include?(send.first_argument.type) && !send.block_node
+        argument = send.first_argument
+        unless argument && (1..3).cover?(send.arguments.size) && %i[str dstr].include?(argument.type) && !send.block_node
           raise Refusal, "`#{send.method_name}` is not given a string literal"
         end
         # The defs keep the string alone, so the file and line arguments may
@@ -776,13 +780,13 @@ module RuboCop
         dropped = send.arguments.drop(1).find { !location?(_1) }
         raise Refusal, "the call also passes `#{dropped.source}`, which would no longer run" if dropped
         check_visibility(scope_body, anchor)
-        code = string_value(send.first_argument, run)
+        code = string_value(argument, run)
         if code.match?(/\b__(LINE|FILE|dir)__\b|\bModule\.nesting\b/)
           raise Refusal, "the string reads `__LINE__`, `__FILE__`, `__dir__`, or `Module.nesting`, which name the eval"
         end
 
         names = defs_in(code)
-        lines = without_template_notes(code, send.first_argument).chomp.lines(chomp: true)
+        lines = without_template_notes(code, argument).chomp.lines(chomp: true)
         # `/\A */` matches every line, so the match is never nil.
         margin = lines.reject { _1.strip.empty? }.map { _1[/\A */].size }.min || 0 # steep:ignore NoMethod
         indent = " " * anchor.loc.column
@@ -909,7 +913,7 @@ module RuboCop
 
       #: (AST::Node node, run run) -> String
       def name_of(node, run)
-        case node&.type
+        case node.type
         when :sym, :str
           node.value.to_s
         when :dsym, :dstr
@@ -928,7 +932,7 @@ module RuboCop
 
           run.fetch(local).object.to_s
         else
-          raise Refusal, "its name comes from `#{node&.source}`"
+          raise Refusal, "its name comes from `#{node.source}`"
         end
       end
 
