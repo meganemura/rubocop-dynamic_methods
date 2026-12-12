@@ -227,6 +227,7 @@ end
 attributes.rb:4:7: C: DynamicMethods/MethodMissing: Define the methods method_missing answers with def, so a search for their names finds them. It looks the name up in @values: when its keys are known, list them with Struct, Data.define, or attr_reader.
 ```
 
+たとえば `@values[name.to_s.gsub(/_([a-z])/) { $1.upcase }]` のように、`placed_at` というメソッド名を `placedAt` に変換してキーにする場合も検出します。
 キーが決まっているなら、`Data.define(:name, :email)` や `attr_reader :name, :email` で、それぞれに検索で見つかる名前を付けられます。
 cop はこれを書き直しません。
 キーを知っているのは、Hash に値を入れるコードだけだからです。

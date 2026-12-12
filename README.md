@@ -197,6 +197,7 @@ end
 attributes.rb:4:7: C: DynamicMethods/MethodMissing: Define the methods method_missing answers with def, so a search for their names finds them. It looks the name up in @values: when its keys are known, list them with Struct, Data.define, or attr_reader.
 ```
 
+The cop also recognizes keys such as `@values[name.to_s.gsub(/_([a-z])/) { $1.upcase }]`, where a reader named `placed_at` looks up `placedAt`.
 When the keys are known, `Data.define(:name, :email)` or `attr_reader :name, :email` gives each one a name a search finds.
 The cop does not rewrite it, because only the code that fills the Hash knows the keys.
 

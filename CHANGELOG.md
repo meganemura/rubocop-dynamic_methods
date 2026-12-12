@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `MethodMissing` names the Hash when `sub` or `gsub` converts the method name to a key. It skips lookups that use a nested method's parameter or a block parameter of the same name.
+
 - The gem declares the RuboCop, parser and lint_roller type names used by its RBS so a consumer can load the signatures without development stubs.
 
 - A `define_method`, a string eval, a loop, or a class method that sits in the superclass of a class or after `class <<`, such as `class A < define_method(:a) { 1 }`, is refused with the reason that it is not called directly in a class or module body. That code runs before the body opens, with the self around the class, and the autocorrection used to write `class A < def a`, which defines `a` as a private method of Object instead of a public one.

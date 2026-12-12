@@ -52,9 +52,36 @@ module RuboCop
           body.each_node(:send, :csend).each do |call|
             receiver = call.receiver
             next unless LOOKUPS.include?(call.method_name) && receiver&.ivar_type?
-            return receiver.source if names_param?(call.first_argument, name)
+            next unless names_param?(call.first_argument, name)
+
+            return receiver.source if sees_param?(call, node, name)
           end
           nil
+        end
+
+        # A block can shadow the method parameter in its body, but its
+        # arguments are not in scope yet in the call that takes the block.
+        #: (AST::Node call, AST::Node definition, Symbol name) -> bool
+        def sees_param?(call, definition, name)
+          child = call
+          call.each_ancestor do |scope|
+            return true if scope.equal?(definition)
+            return false if %i[def defs class module sclass].include?(scope.type)
+
+            return false if scope.block_type? && scope.body.equal?(child) && binds?(scope.arguments, name)
+
+            child = scope
+          end
+          false
+        end
+
+        # Destructured arguments bind their children. A default value can
+        # contain a block of its own, whose parameters do not bind here.
+        #: (AST::Node node, Symbol name) -> bool
+        def binds?(node, name)
+          return node.children.first == name unless %i[args mlhs].include?(node.type)
+
+          node.each_child_node.any? { binds?(_1, name) }
         end
 
         #: (AST::Node? node, Symbol name) -> bool
@@ -62,7 +89,23 @@ module RuboCop
           return false unless node
           return node.children.first == name if node.lvar_type?
 
-          node.send_type? && %i[to_s to_sym].include?(node.method_name) && !node.arguments? && names_param?(node.receiver, name)
+          block = %i[block numblock itblock].include?(node.type)
+          call = block ? node.send_node : node
+          return false unless call.send_type?
+
+          case call.method_name
+          when :to_s, :to_sym
+            !block && !call.arguments? && names_param?(call.receiver, name)
+          when :sub, :gsub
+            # With just a pattern, gsub returns an enumerator. A replacement
+            # argument or a block turns the name into the key.
+            string = call.receiver
+            return false unless string&.send_type? && string.method?(:to_s)
+
+            call.arguments.size == (block ? 1 : 2) && names_param?(string, name)
+          else
+            false
+          end
         end
       end
     end

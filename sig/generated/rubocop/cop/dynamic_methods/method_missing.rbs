@@ -39,6 +39,16 @@ module RuboCop
         # : (AST::Node node) -> String?
         def looked_up_hash: (AST::Node node) -> String?
 
+        # A block can shadow the method parameter in its body, but its
+        # arguments are not in scope yet in the call that takes the block.
+        # : (AST::Node call, AST::Node definition, Symbol name) -> bool
+        def sees_param?: (AST::Node call, AST::Node definition, Symbol name) -> bool
+
+        # Destructured arguments bind their children. A default value can
+        # contain a block of its own, whose parameters do not bind here.
+        # : (AST::Node node, Symbol name) -> bool
+        def binds?: (AST::Node node, Symbol name) -> bool
+
         # : (AST::Node? node, Symbol name) -> bool
         def names_param?: (AST::Node? node, Symbol name) -> bool
       end

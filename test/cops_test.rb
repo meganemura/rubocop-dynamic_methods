@@ -542,6 +542,42 @@ class CopsTest < Minitest::Test
                  messages("class A\n  def method_missing(name, *) = super\nend\n")
   end
 
+  def test_method_missing_recognizes_substitutions_on_the_name_without_rewriting
+    [
+      'name.to_s.gsub(/_([a-z])/) { $1.upcase }',
+      'name.to_s.gsub(/_./) { _1.upcase }',
+      'name.to_s.gsub(/_./) { it.upcase }',
+      'name.to_s.sub(/!$/, "").to_sym',
+      'name.to_s.gsub(/a/, &:upcase)'
+    ].each do |key|
+      source = "class A\n  def method_missing(name, *) = wrap(@values[#{key}])\nend\n"
+      result = CopRunner.run(source)
+      assert_equal source, result.source
+      assert_includes result.offenses.fetch(0).message, "in `@values`", key
+    end
+  end
+
+  def test_method_missing_follows_the_parameter_only_in_its_own_scope
+    [
+      '@values[name.to_s.gsub(/_./)]',
+      '@values[name.gsub(/a/, "b")]',
+      '@values["other".gsub(/x/) { name.to_s }]',
+      '[:x].map { |name| @values[name] }',
+      '[:x].map { |; name| @values[name] }',
+      '[[:x]].map { |(name, other)| @values[name] }',
+      'def another(name) = @values[name]'
+    ].each do |body|
+      assert_equal ["2: #{MISSING}"], messages("class A\n  def method_missing(name, *)\n    #{body}\n  end\nend\n"), body
+    end
+    [
+      '[:x].map { |entry| @values[name] }',
+      '[:x].map { |entry = proc { |name| name }| @values[name] }',
+      '@values[name].map { |name| name }'
+    ].each do |body|
+      assert_includes messages("class A\n  def self.method_missing(name, *) = #{body}\nend\n").first, "in `@values`", body
+    end
+  end
+
 def test_a_method_missing_that_looks_its_name_up_in_a_hash_names_the_hash
   hint = "Define the methods `method_missing` answers with `def`, so a search for their names finds them. " \
          "It looks the name up in `@values`: when its keys are known, list them with `Struct`, `Data.define`, or `attr_reader`."
