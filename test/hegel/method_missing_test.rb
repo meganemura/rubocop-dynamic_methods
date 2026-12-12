@@ -53,6 +53,26 @@ class MethodMissingTest < Minitest::Test
     end
   end
 
+  def test_a_deferred_lookup_reads_the_name_at_each_call
+    Hegel.test(test_cases: 50, seed: 53) do |tc|
+      closure = tc.draw(sampled_from(["->", "lambda", "proc"]))
+      actions = tc.draw(arrays(sampled_from(["task.call", "task[]", "task.()", "name = :fixed",
+                                            "name = name.to_s", "[:x].each { |name| name = :fixed }"]), max_size: 6))
+      source = <<~RUBY
+        def method_missing(name, *)
+          task = #{closure} { @fields[name] }
+          #{actions.join("; ")}
+        end
+      RUBY
+      record = Class.new { class_eval(source) }.new
+      keys = []
+      record.instance_variable_set(:@fields, Hash.new { |_hash, key| keys << key.to_s })
+      record.order_id
+      message = CopRunner.run(source).offenses.fetch(0).message
+      assert_equal keys.uniq == ["order_id"], message.include?("@fields"), source
+    end
+  end
+
   def test_the_hash_hint_follows_the_name_ruby_uses
     Hegel.test(test_cases: 50, seed: 17) do |tc|
       param = tc.draw(sampled_from(%w[name key field]))

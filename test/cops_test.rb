@@ -637,6 +637,34 @@ class CopsTest < Minitest::Test
     end
   end
 
+  def test_method_missing_checks_the_name_when_the_lookup_runs
+    [
+      "task = -> { @values[name] }; task.call; name = :fixed",
+      "task = -> { @values[name]; name = :fixed }; task.call",
+      "task = lambda { @values.fetch(name) }; name = name.to_s; task[]",
+      "task = proc { @values[name] }; [:x].each { |name| name = :fixed }; task.()",
+      "task = -> { @values[name] }; task.call; task&.call",
+      "-> { @values[name] }.call"
+    ].each do |body|
+      assert_includes messages("class A\n  def method_missing(name, *); #{body}; end\nend\n").first, "in `@values`", body
+    end
+    [
+      "task = -> { @values[name] }; name = :fixed; task.call",
+      "task = -> { @values[name]; name = :fixed }; task.call; task.call",
+      "task = -> { -> { @values[name] }.call }; name = :fixed; task.call",
+      "task = proc { @values[name] }; task.call; name = :fixed; task[]",
+      "task = lambda { @values[name] }; pass(task); task.call",
+      "task = -> { @values[name] }; task = -> { nil }; task.call",
+      "task = -> { @values[name] }; [proc {}].each { |task| task.call }",
+      "task = -> { @values[name] }; task.call if (name = :fixed)",
+      "task = -> { @values[name] }; task.call(name = :fixed)",
+      "task = -> { @values[name] }; nil",
+      "pass(-> { @values[name] })"
+    ].each do |body|
+      assert_equal ["2: #{MISSING}"], messages("class A\n  def method_missing(name, *); #{body}; end\nend\n"), body
+    end
+  end
+
   def test_method_missing_follows_the_parameter_only_in_its_own_scope
     [
       '@values[name.to_s.gsub(/_./)]',

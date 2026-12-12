@@ -54,9 +54,65 @@ module RuboCop
             next unless LOOKUPS.include?(call.method_name) && receiver&.ivar_type?
             next unless names_param?(call.first_argument, name)
 
-            return receiver.source if sees_param?(call, node, name) && !replaced_before?(call, node, name)
+            next unless sees_param?(call, node, name) && !replaced_before?(call, node, name)
+            next unless lookup_runs_with_name?(call, node, name)
+
+            return receiver.source
           end
           nil
+        end
+
+        # A closure reads the captured variable when called. A direct call
+        # in the method body gives us a point at which to check it again.
+        #: (AST::Node call, AST::Node definition, Symbol name) -> bool
+        def lookup_runs_with_name?(call, definition, name)
+          call.each_ancestor do |scope|
+            return true if scope.equal?(definition)
+            next unless %i[block numblock itblock].include?(scope.type) && scope.lambda_or_proc?
+
+            parent = scope.parent
+            return false unless parent
+            next if invokes?(parent, scope)
+            return false unless parent.lvasgn_type? && parent.parent.equal?(definition.body)
+
+            invocation = last_invocation(parent)
+            return false unless invocation
+
+            return !replaced_before?(invocation, definition, name)
+          end
+          false
+        end
+
+        # A write that invalidates the name before any call also precedes
+        # the last call. If the closure escapes or the local changes, its
+        # execution order is unknown.
+        #: (AST::Node assignment) -> AST::Node?
+        def last_invocation(assignment)
+          body = assignment.parent
+          return unless body&.begin_type?
+
+          local = assignment.children.first
+          last = nil #: AST::Node?
+          body.each_node(:lvar, :lvasgn, :send, :csend) do |use|
+            if use.lvar_type? || use.lvasgn_type?
+              next if use.equal?(assignment) || use.children.first != local
+
+              invocation = use.parent
+              return unless invocation && invocation.parent.equal?(body) && invokes?(invocation, use)
+
+              last = invocation
+            elsif %i[binding eval local_variable_get].include?(use.method_name)
+              return
+            end
+          end
+          last
+        end
+
+        # Arguments may themselves replace the name before the body runs.
+        #: (AST::Node call, AST::Node receiver) -> bool
+        def invokes?(call, receiver)
+          %i[send csend].include?(call.type) && call.receiver.equal?(receiver) &&
+            %i[call []].include?(call.method_name) && !call.arguments?
         end
 
         # Look at earlier siblings on the way to the lookup. A modifier
@@ -114,6 +170,10 @@ module RuboCop
 
             statement.each_node(:lvar, :send, :csend) do |use|
               if use.lvar_type?
+                # At the current invocation the body has not run yet. Any
+                # earlier invocation still counts, including writes after the lookup.
+                next if invokes?(lookup, use)
+
                 return false if use.children.first == local
               elsif %i[binding eval local_variable_get].include?(use.method_name)
                 return false

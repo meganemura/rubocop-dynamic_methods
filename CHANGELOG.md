@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `MethodMissing` checks the name at the call site when a lambda or proc looks it up in a Hash. It omits the Hash hint if it cannot trace the closure to a direct call.
+
 - `MethodMissing` keeps the Hash hint when a local holds a lambda or proc that would replace the name, but the code does not read that local until after the lookup statement.
 
 - `MethodMissing` skips the Hash hint after a reassignment such as `name = :fixed`. A conversion such as `name = name.to_s` keeps the hint.

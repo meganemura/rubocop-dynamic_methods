@@ -39,6 +39,21 @@ module RuboCop
         # : (AST::Node node) -> String?
         def looked_up_hash: (AST::Node node) -> String?
 
+        # A closure reads the captured variable when called. A direct call
+        # in the method body gives us a point at which to check it again.
+        # : (AST::Node call, AST::Node definition, Symbol name) -> bool
+        def lookup_runs_with_name?: (AST::Node call, AST::Node definition, Symbol name) -> bool
+
+        # A write that invalidates the name before any call also precedes
+        # the last call. If the closure escapes or the local changes, its
+        # execution order is unknown.
+        # : (AST::Node assignment) -> AST::Node?
+        def last_invocation: (AST::Node assignment) -> AST::Node?
+
+        # Arguments may themselves replace the name before the body runs.
+        # : (AST::Node call, AST::Node receiver) -> bool
+        def invokes?: (AST::Node call, AST::Node receiver) -> bool
+
         # Look at earlier siblings on the way to the lookup. A modifier
         # condition runs first even though it is written last, and the
         # targets of a parallel assignment are written after its values.
