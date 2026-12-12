@@ -74,6 +74,7 @@ module RuboCop
               next if scope.if_type? && !earlier.equal?(scope.condition)
               next if scope.type == :case && earlier.type == :when
               next if scope.type == :masgn && earlier.type == :mlhs
+              next if unused_closure?(earlier, scope, child, name)
 
               earlier.each_node(:lvasgn) do |write|
                 next unless write.children.first == name && sees_param?(write, definition, name)
@@ -87,6 +88,38 @@ module RuboCop
               end
             end
             child = scope
+          end
+          false
+        end
+
+        # Storing a closure in a local does not run its body. Any read
+        # through the lookup statement may call it or pass it on. Check
+        # the whole statement because a modifier can run before the lookup.
+        #: (AST::Node assignment, AST::Node scope, AST::Node lookup, Symbol name) -> bool
+        def unused_closure?(assignment, scope, lookup, name)
+          return false unless scope.begin_type? && assignment.lvasgn_type?
+
+          local = assignment.children.first
+          return false if local == name
+
+          value = assignment.expression
+          return false unless value && %i[block numblock itblock].include?(value.type) && value.lambda_or_proc?
+
+          stored = false
+          scope.each_child_node do |statement|
+            unless stored
+              stored = statement.equal?(assignment)
+              next
+            end
+
+            statement.each_node(:lvar, :send, :csend) do |use|
+              if use.lvar_type?
+                return false if use.children.first == local
+              elsif %i[binding eval local_variable_get].include?(use.method_name)
+                return false
+              end
+            end
+            return true if statement.equal?(lookup)
           end
           false
         end

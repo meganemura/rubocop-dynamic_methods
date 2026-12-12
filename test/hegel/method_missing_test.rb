@@ -29,6 +29,30 @@ class MethodMissingTest < Minitest::Test
     end
   end
 
+  def test_only_running_the_closure_before_the_lookup_changes_its_key
+    Hegel.test(test_cases: 50, seed: 43) do |tc|
+      closure = tc.draw(sampled_from(["->", "lambda", "proc"]))
+      action = tc.draw(sampled_from(["task.call", "task[]", "task.()", "copy = task; copy.call"]))
+      before = tc.draw(booleans)
+      after = tc.draw(booleans)
+      source = <<~RUBY
+        def method_missing(name, *)
+          task = #{closure} { name = :fixed }
+          #{action if before}
+          @fields[name]
+          #{action if after}
+        end
+      RUBY
+      record = Class.new { class_eval(source) }.new
+      keys = []
+      record.instance_variable_set(:@fields, Hash.new { |_hash, key| keys << key })
+      record.order_id
+      record.line_id
+      message = CopRunner.run(source).offenses.fetch(0).message
+      assert_equal keys == %i[order_id line_id], message.include?("@fields"), source
+    end
+  end
+
   def test_the_hash_hint_follows_the_name_ruby_uses
     Hegel.test(test_cases: 50, seed: 17) do |tc|
       param = tc.draw(sampled_from(%w[name key field]))

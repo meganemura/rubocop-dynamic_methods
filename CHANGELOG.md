@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `MethodMissing` keeps the Hash hint when a local holds a lambda or proc that would replace the name, but the code does not read that local until after the lookup statement.
+
 - `MethodMissing` skips the Hash hint after a reassignment such as `name = :fixed`. A conversion such as `name = name.to_s` keeps the hint.
 
 - `MethodMissing` names the Hash when `sub` or `gsub` converts the method name to a key. It skips lookups that use a nested method's parameter or a block parameter of the same name.

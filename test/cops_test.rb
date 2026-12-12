@@ -587,6 +587,31 @@ class CopsTest < Minitest::Test
     end
   end
 
+  def test_method_missing_distinguishes_storing_a_lambda_from_using_it
+    [
+      "task = -> { name = :fixed }; @values[name]",
+      "task = :old; log(task); task = -> { name = :fixed }; @values[name]",
+      "task = lambda { name = :fixed }; @values.fetch(name); task.call",
+      "task = proc { name = :fixed }; name = name.to_s; @values[name]",
+      "task = -> { name = :fixed }; @values[name] if ready?"
+    ].each do |body|
+      assert_includes messages("class A\n  def method_missing(name, *); #{body}; end\nend\n").first, "in `@values`", body
+    end
+    [
+      "task = -> { name = :fixed }; task.call; @values[name]",
+      "task = -> { name = :fixed }; @values[name] if task.call",
+      "task = -> { name = :fixed }; other = task; other.call; @values[name]",
+      "task = -> { name = :fixed }; run(&task); @values[name]",
+      "task = -> { name = :fixed }; consume(task); @values[name]",
+      "task = -> { name = :fixed }; binding.local_variable_get(:task).call; @values[name]",
+      "task = -> { name = :fixed }; name = :fixed; @values[name]",
+      "task = [1].each { name = :fixed }; @values[name]",
+      "name = -> { name = :fixed }; @values[name]"
+    ].each do |body|
+      assert_equal ["2: #{MISSING}"], messages("class A\n  def method_missing(name, *); #{body}; end\nend\n"), body
+    end
+  end
+
   def test_method_missing_follows_the_parameter_only_in_its_own_scope
     [
       '@values[name.to_s.gsub(/_./)]',

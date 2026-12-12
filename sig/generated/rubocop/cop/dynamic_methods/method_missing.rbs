@@ -45,6 +45,12 @@ module RuboCop
         # : (AST::Node call, AST::Node definition, Symbol name) -> bool
         def replaced_before?: (AST::Node call, AST::Node definition, Symbol name) -> bool
 
+        # Storing a closure in a local does not run its body. Any read
+        # through the lookup statement may call it or pass it on. Check
+        # the whole statement because a modifier can run before the lookup.
+        # : (AST::Node assignment, AST::Node scope, AST::Node lookup, Symbol name) -> bool
+        def unused_closure?: (AST::Node assignment, AST::Node scope, AST::Node lookup, Symbol name) -> bool
+
         # A block can shadow the method parameter in its body, but its
         # arguments are not in scope yet in the call that takes the block.
         # : (AST::Node call, AST::Node definition, Symbol name) -> bool
