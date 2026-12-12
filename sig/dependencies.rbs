@@ -1,0 +1,28 @@
+# The plugin signatures reference these types even in a consumer that
+# has no RuboCop, parser or lint_roller signatures. Keep the development
+# stubs for their methods in sig-deps/ so they stay out of the gem.
+module Parser
+  module Source
+    class Range end
+  end
+end
+
+module RuboCop
+  module AST
+    class Node end
+    class ProcessedSource end
+  end
+
+  module Cop
+    class Base end
+    module AutoCorrector end
+    module FrozenStringLiteral end
+  end
+end
+
+module LintRoller
+  class About end
+  class Context end
+  class Plugin end
+  class Rules end
+end
