@@ -665,6 +665,37 @@ class CopsTest < Minitest::Test
     end
   end
 
+  def test_method_missing_distinguishes_literal_arguments_from_writes_and_shadowing
+    [
+      "task = ->(unused) { @values[name] }; task.call(1)",
+      "task = lambda { |a, b| @values[name] }; task[:key, 'value']",
+      "task = proc { |unused| @values[name] }; task&.call(false, nil)",
+      "->(unused) { @values[name] }.call(true)",
+      "task = ->(a, b = 2) { @values[name] }; task.call(1)",
+      "task = ->(*items) { @values[name] }; task.call(1, 2)",
+      "task = -> { [_1, @values[name]] }; task.call(1)",
+      "task = -> { [it, @values[name]] }; task.call(1)",
+      "task = ->(unused) { @values[name]; name = :fixed }; task.(1)"
+    ].each do |body|
+      assert_includes messages("class A\n  def method_missing(name, *); #{body}; end\nend\n").first, "in `@values`", body
+    end
+    [
+      "task = ->(unused) { @values[name] }; task.call(name = :fixed)",
+      "task = ->(name) { @values[name] }; task.call(:fixed)",
+      "task = ->(unused) { @values[name] }; task.call",
+      "task = ->(unused) { @values[name] }; task.call(1, 2)",
+      "task = ->(a, *items) { @values[name] }; task.call",
+      "task = -> { [_2, @values[name]] }; task.call(1)",
+      "task = -> { [it, @values[name]] }; task.call",
+      "task = ->(unused = (name = :fixed)) { @values[name] }; task.call",
+      "task = ->(a, b) { @values[name] }; task.call(1, name = :fixed)",
+      "task = ->(unused) { @values[name] }; task.call(1); name = :fixed; task[2]",
+      "->(unused) { @values[name] }.call(name = :fixed)"
+    ].each do |body|
+      assert_equal ["2: #{MISSING}"], messages("class A\n  def method_missing(name, *); #{body}; end\nend\n"), body
+    end
+  end
+
   def test_method_missing_follows_the_parameter_only_in_its_own_scope
     [
       '@values[name.to_s.gsub(/_./)]',

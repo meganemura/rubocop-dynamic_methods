@@ -47,12 +47,16 @@ module RuboCop
         # A write that invalidates the name before any call also precedes
         # the last call. If the closure escapes or the local changes, its
         # execution order is unknown.
-        # : (AST::Node assignment) -> AST::Node?
-        def last_invocation: (AST::Node assignment) -> AST::Node?
+        # : (AST::Node assignment, AST::Node closure) -> AST::Node?
+        def last_invocation: (AST::Node assignment, AST::Node closure) -> AST::Node?
 
-        # Arguments may themselves replace the name before the body runs.
-        # : (AST::Node call, AST::Node receiver) -> bool
-        def invokes?: (AST::Node call, AST::Node receiver) -> bool
+        # An argument or a default may replace the name before the body runs.
+        # Only trace plain positional arguments with no code to evaluate.
+        # : (AST::Node call, AST::Node receiver, ?AST::Node closure) -> bool
+        def invokes?: (AST::Node call, AST::Node receiver, ?AST::Node closure) -> bool
+
+        # : (AST::Node node) -> bool
+        def literal_argument?: (AST::Node node) -> bool
 
         # Look at earlier siblings on the way to the lookup. A modifier
         # condition runs first even though it is written last, and the

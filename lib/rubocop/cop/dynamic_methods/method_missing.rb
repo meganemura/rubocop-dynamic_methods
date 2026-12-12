@@ -75,7 +75,7 @@ module RuboCop
             next if invokes?(parent, scope)
             return false unless parent.lvasgn_type? && parent.parent.equal?(definition.body)
 
-            invocation = last_invocation(parent)
+            invocation = last_invocation(parent, scope)
             return false unless invocation
 
             return !replaced_before?(invocation, definition, name)
@@ -86,8 +86,8 @@ module RuboCop
         # A write that invalidates the name before any call also precedes
         # the last call. If the closure escapes or the local changes, its
         # execution order is unknown.
-        #: (AST::Node assignment) -> AST::Node?
-        def last_invocation(assignment)
+        #: (AST::Node assignment, AST::Node closure) -> AST::Node?
+        def last_invocation(assignment, closure)
           body = assignment.parent
           return unless body&.begin_type?
 
@@ -98,7 +98,7 @@ module RuboCop
               next if use.equal?(assignment) || use.children.first != local
 
               invocation = use.parent
-              return unless invocation && invocation.parent.equal?(body) && invokes?(invocation, use)
+              return unless invocation && invocation.parent.equal?(body) && invokes?(invocation, use, closure)
 
               last = invocation
             elsif %i[binding eval local_variable_get].include?(use.method_name)
@@ -108,11 +108,28 @@ module RuboCop
           last
         end
 
-        # Arguments may themselves replace the name before the body runs.
-        #: (AST::Node call, AST::Node receiver) -> bool
-        def invokes?(call, receiver)
-          %i[send csend].include?(call.type) && call.receiver.equal?(receiver) &&
-            %i[call []].include?(call.method_name) && !call.arguments?
+        # An argument or a default may replace the name before the body runs.
+        # Only trace plain positional arguments with no code to evaluate.
+        #: (AST::Node call, AST::Node receiver, ?AST::Node closure) -> bool
+        def invokes?(call, receiver, closure = receiver)
+          return false unless %i[send csend].include?(call.type) && call.receiver.equal?(receiver) && %i[call []].include?(call.method_name)
+          return false unless call.arguments.all? { literal_argument?(_1) }
+
+          count = call.arguments.size
+          strict = closure.send_node.method?(:lambda)
+          return !strict || count == closure.children[1] if closure.numblock_type?
+          return !strict || count == 1 if closure.type == :itblock
+
+          parameters = closure.arguments.children.reject { _1.type == :shadowarg }
+          return false unless parameters.all? { _1.arg_type? || _1.type == :restarg || (_1.type == :optarg && literal_argument?(_1.children.last)) }
+
+          # A proc fills missing arguments with nil and drops extra ones.
+          !strict || (count >= parameters.count(&:arg_type?) && (count <= parameters.size || parameters.any? { _1.type == :restarg }))
+        end
+
+        #: (AST::Node node) -> bool
+        def literal_argument?(node)
+          %i[int float str sym true false nil].include?(node.type)
         end
 
         # Look at earlier siblings on the way to the lookup. A modifier
@@ -172,7 +189,7 @@ module RuboCop
               if use.lvar_type?
                 # At the current invocation the body has not run yet. Any
                 # earlier invocation still counts, including writes after the lookup.
-                next if invokes?(lookup, use)
+                next if invokes?(lookup, use, value)
 
                 return false if use.children.first == local
               elsif %i[binding eval local_variable_get].include?(use.method_name)

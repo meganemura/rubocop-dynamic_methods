@@ -73,6 +73,25 @@ class MethodMissingTest < Minitest::Test
     end
   end
 
+  def test_a_call_argument_can_replace_or_shadow_the_captured_name
+    Hegel.test(test_cases: 50, seed: 71) do |tc|
+      parameter = tc.draw(sampled_from(%w[unused name]))
+      argument = tc.draw(sampled_from(["1", ":fixed", "'field'", "true", "nil", "name = :fixed"]))
+      source = <<~RUBY
+        def method_missing(name, *)
+          task = ->(#{parameter}) { @fields[name] }
+          task.call(#{argument})
+        end
+      RUBY
+      record = Class.new { class_eval(source) }.new
+      keys = []
+      record.instance_variable_set(:@fields, Hash.new { |_hash, key| keys << key })
+      record.order_id
+      message = CopRunner.run(source).offenses.fetch(0).message
+      assert_equal keys == [:order_id], message.include?("@fields"), source
+    end
+  end
+
   def test_the_hash_hint_follows_the_name_ruby_uses
     Hegel.test(test_cases: 50, seed: 17) do |tc|
       param = tc.draw(sampled_from(%w[name key field]))

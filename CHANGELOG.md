@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `MethodMissing` keeps the Hash hint for direct calls with simple literal arguments when the closure still looks up the method name. It skips calls with the wrong number of arguments for a lambda.
+
 - `MethodMissing` checks the name at the call site when a lambda or proc looks it up in a Hash. It omits the Hash hint if it cannot trace the closure to a direct call.
 
 - `MethodMissing` keeps the Hash hint when a local holds a lambda or proc that would replace the name, but the code does not read that local until after the lookup statement.
