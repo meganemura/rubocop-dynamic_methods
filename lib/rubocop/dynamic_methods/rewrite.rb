@@ -84,7 +84,8 @@ module RuboCop
 
       #: (AST::Node send) -> bool
       def self.implicit?(send)
-        send.receiver.nil? || send.receiver.self_type?
+        receiver = send.receiver
+        receiver.nil? || receiver.self_type?
       end
 
       #: (AST::Node statement) -> Plan
@@ -269,7 +270,7 @@ module RuboCop
         holder = macro.parent&.begin_type? ? macro.parent.parent : macro.parent
         singleton = !!(holder&.sclass_type? && holder.children.first.self_type?)
         scope = singleton ? enclosing(holder).first : holder
-        raise Refusal, reason unless (macro.defs_type? ? macro.receiver.self_type? : singleton) && %i[class module].include?(scope&.type)
+        raise Refusal, reason unless (macro.defs_type? ? macro.receiver&.self_type? : singleton) && %i[class module].include?(scope&.type)
 
         scope_body = scope_body(scope, macro)
         calls = macro_calls(macro, scope_body)
@@ -530,8 +531,9 @@ module RuboCop
         end
 
         value = sets.first.expression
-        if value&.send_type? && value.method?(:freeze) && !value.arguments? && %i[array hash].include?(value.receiver&.type)
-          return value.receiver
+        if value&.send_type? && value.method?(:freeze) && !value.arguments?
+          receiver = value.receiver
+          return receiver if receiver && %i[array hash].include?(receiver.type)
         end
         raise Refusal, "`#{node.source}` is set to `#{value&.source}`, which is not a literal list" unless %i[array hash].include?(value&.type)
 
@@ -589,7 +591,7 @@ module RuboCop
       # A literal made of literals, frozen or not.
       #: (AST::Node node) -> bool
       def literal_tree?(node)
-        node = node.receiver if node.send_type? && node.method?(:freeze) && !node.arguments? && node.receiver
+        node = node.receiver || node if node.send_type? && node.method?(:freeze) && !node.arguments?
         node.each_node.all? { LITERALS.include?(_1.type) }
       end
 

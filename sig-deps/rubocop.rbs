@@ -7,12 +7,8 @@
 # calls (SendNode#method_name, BlockNode#send_node, and the rest), because
 # the code reads a node's type before it calls them.
 #
-# A child accessor such as `receiver` or `body` returns nil when the child
-# is absent, but the stub says Node. The code knows a child is there from
-# the node's type or from an earlier check on another node, which the type
-# checker cannot follow, so an optional type would ask for a cast at
-# almost every call. A call of a method that Node does not have is still
-# an error.
+# A send can lack a receiver or a literal block independently. Other child
+# accessors such as `body` still assume the caller checked the node's shape.
 
 module Parser
   module Source
@@ -95,10 +91,10 @@ module RuboCop
       def arguments?: () -> bool
       # An Array of nodes for a call, an ArgsNode for a block or a def.
       def arguments: () -> untyped
-      def receiver: () -> Node
+      def receiver: () -> Node?
       def first_argument: () -> Node
       def last_argument: () -> Node
-      def block_node: () -> Node
+      def block_node: () -> Node?
       def lambda_or_proc?: () -> bool
       def send_node: () -> Node
       def body: () -> Node

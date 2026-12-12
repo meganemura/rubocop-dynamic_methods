@@ -7,6 +7,24 @@ class CopsTest < Minitest::Test
     CopRunner.offenses(source).offenses.map { "#{_1.line}: #{_1.message}" }
   end
 
+  def test_define_method_needs_a_literal_block_and_the_current_receiver_to_rewrite
+    receivers = { "" => nil, "self." => :self, "Other." => :const }
+    bodies = { "(:f) { 1 }" => :block, "(:f, callable)" => nil, "(:f, &body)" => nil }
+    receivers.each do |prefix, receiver|
+      bodies.each do |suffix, block|
+        source = "class A\n  #{prefix}define_method#{suffix}\nend\n"
+        ast = RuboCop::ProcessedSource.new(source, 3.4, "test.rb").ast
+        call = ast.each_node(:send).find { _1.method?(:define_method) }
+        assert_equal [receiver, block], [call.receiver&.type, call.block_node&.type], source
+        result = CopRunner.run(source)
+        assert_equal 1, result.offenses.size, source
+        expected = block && receiver != :const ? "class A\n  def f\n    1\n  end\nend\n" : source
+        assert_equal expected, result.source, source
+      end
+    end
+    assert_empty messages("class A\n  define_method\nend\n")
+  end
+
   def test_a_loop_over_a_frozen_constant_becomes_one_def_per_value
     source = <<~'RUBY'
       # frozen_string_literal: true

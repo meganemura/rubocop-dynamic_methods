@@ -49,8 +49,9 @@ module RuboCop
 
           name = param.name
           node.body.each_node(:send, :csend).each do |call|
-            next unless LOOKUPS.include?(call.method_name) && call.receiver&.ivar_type?
-            return call.receiver.source if names_param?(call.first_argument, name)
+            receiver = call.receiver
+            next unless LOOKUPS.include?(call.method_name) && receiver&.ivar_type?
+            return receiver.source if names_param?(call.first_argument, name)
           end
           nil
         end

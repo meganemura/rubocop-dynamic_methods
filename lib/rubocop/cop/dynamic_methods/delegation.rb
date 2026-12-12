@@ -27,7 +27,7 @@ module RuboCop
 
         #: (AST::Node node) -> void
         def on_send(node)
-          return unless node.receiver.nil? || node.receiver.self_type?
+          return unless RuboCop::DynamicMethods::Rewrite.implicit?(node)
           return unless node.arguments?
 
           message = case node.method_name

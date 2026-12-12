@@ -45,12 +45,13 @@ module RuboCop
 
         #: (AST::Node node) -> void
         def on_send(node)
-          return unless node.block_node || node.arguments?
+          block = node.block_node
+          return unless block || node.arguments?
           return if allowed_local?(node)
 
-          statement = node.block_node || node
+          statement = block || node
           report(node, statement) do
-            raise RuboCop::DynamicMethods::Rewrite::Refusal, refusal(node) unless node.block_node && RuboCop::DynamicMethods::Rewrite.statement?(statement)
+            raise RuboCop::DynamicMethods::Rewrite::Refusal, refusal(node) unless block && RuboCop::DynamicMethods::Rewrite.statement?(block)
           end
         end
 
@@ -66,7 +67,8 @@ module RuboCop
 
         #: (AST::Node node) -> String
         def refusal(node)
-          return "it defines the method on `#{node.receiver.source}`" unless RuboCop::DynamicMethods::Rewrite.implicit?(node)
+          receiver = node.receiver
+          return "it defines the method on `#{receiver.source}`" if receiver && !receiver.self_type?
           return body_refusal(node.arguments[1]) if node.arguments.size > 1
 
           "the body is not a block"
@@ -92,13 +94,14 @@ module RuboCop
         #: (AST::Node node) -> String?
         def copied(node)
           return unless node.send_type? && %i[instance_method method].include?(node.method_name) && node.first_argument
+          receiver = node.receiver
           unless %i[sym str].include?(node.first_argument.type)
-            owner = node.receiver ? " of `#{node.receiver.source.delete_prefix("::")}`" : ""
+            owner = receiver ? " of `#{receiver.source.delete_prefix("::")}`" : ""
             return "it copies a method#{owner} chosen by `#{node.first_argument.source}`, as it is"
           end
 
           name = node.first_argument.value.to_s
-          name = "#{node.receiver.source.delete_prefix("::")}#{node.method?(:instance_method) ? "#" : "."}#{name}" if node.receiver
+          name = "#{receiver.source.delete_prefix("::")}#{node.method?(:instance_method) ? "#" : "."}#{name}" if receiver
           "it copies the method `#{name}` as it is, and a def would be a new method that calls it"
         end
       end

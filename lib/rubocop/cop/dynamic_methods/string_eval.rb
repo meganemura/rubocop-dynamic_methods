@@ -58,7 +58,8 @@ module RuboCop
         def message_for(node, plan)
           return super if plan
 
-          callee = "`#{node.receiver ? "#{node.receiver.source}." : ""}#{node.method_name}`"
+          receiver = node.receiver
+          callee = "`#{receiver ? "#{receiver.source}." : ""}#{node.method_name}`"
           code = node.first_argument
           case code.type
           when :str
