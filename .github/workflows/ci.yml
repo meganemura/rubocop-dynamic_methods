@@ -60,22 +60,6 @@ jobs:
       - name: Report gaps between the types and the code
         run: bundle exec typegap || [ $? -eq 1 ]
 
-  # hegeltest needs Ruby 3.4 and steep needs Ruby 3.3, so the oldest
-  # supported Ruby runs the example tests only.
-  oldest:
-    runs-on: ubuntu-latest
-    env:
-      BUNDLE_WITHOUT: hegel:types
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
-        with:
-          ruby-version: "3.2"
-          bundler-cache: true
-      - run: bundle exec bin/test test/cops_test.rb
-
   scarp:
     runs-on: ubuntu-latest
     steps:

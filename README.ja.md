@@ -51,7 +51,7 @@ plugins:
   - rubocop-dynamic_methods
 ```
 
-RuboCop 1.72 以降と Ruby 3.2 以降で動きます。
+RuboCop 1.72 以降と Ruby 3.4 以降で動きます。
 
 ## cop の一覧
 

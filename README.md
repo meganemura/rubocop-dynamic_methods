@@ -50,7 +50,7 @@ plugins:
   - rubocop-dynamic_methods
 ```
 
-The plugin needs RuboCop 1.72 or later and Ruby 3.2 or later.
+The plugin needs RuboCop 1.72 or later and Ruby 3.4 or later.
 
 ## The cops
 
