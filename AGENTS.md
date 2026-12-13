@@ -35,7 +35,6 @@ Do not reference private tools, private repositories, or internal working docume
 ## Commands
 
 - `bundle exec bin/test` runs every test. `bundle exec bin/test test/cops_test.rb` runs one file.
-- `BUNDLE_WITHOUT=hegel:types bundle exec bin/test test/cops_test.rb` runs on Ruby older than 3.4, which hegeltest needs. steep needs Ruby 3.3, so the `types` group stays out there too.
 - `bundle exec rbs-inline --output=sig/generated lib` writes `sig/generated/` from the `#:` and `# @rbs` comments in `lib/`.
 - `bundle exec steep check` checks `lib/` against `sig/` (the gem's signatures, which it ships) and `sig-deps/` (stubs for the parts of RuboCop and lint_roller that `lib/` calls, which it does not ship).
 - `bin/check-corpus ROOT` runs `rubocop -A` on a copy of ROOT, a folder of unpacked gems each with a `lib/`, and fails when a corrected file does not parse, lacks a def the cops named, changes on a second run, or holds a def that carries a `# def` comment for another name. It never loads the gems. Run it after a change to `rewrite.rb`.
